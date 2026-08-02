@@ -1,0 +1,376 @@
+import { supabase, isSupabaseConfigured } from '../lib/supabase/client';
+import { MOCK_PROJECTS } from './mockData';
+import { Project, ProjectCategory, ContactFormData, BeforeAfterItem, HeroSlide } from '../types/project';
+
+const DEFAULT_BEFORE_AFTER: BeforeAfterItem[] = [
+  {
+    id: '1',
+    title: 'Kentsel Dönüşüm Projesi',
+    subtitle: '1998 Yapımı Riskli Yapı → 2025 Sismik İzolatörlü Şahinlife Binası',
+    location: 'Kadıköy, İstanbul',
+    badge: 'Deprem Dayanımlı C50 Beton',
+    beforeImage: 'https://images.unsplash.com/photo-1590381105924-c72589b9ef3f?auto=format&fit=crop&w=1600&q=80',
+    afterImage: 'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=1600&q=80',
+    thumbnail: 'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=150&q=80',
+  },
+  {
+    id: '2',
+    title: 'Daire & İç Dekorasyon',
+    subtitle: 'Eski Mutfak & Salon → Lüks İç Mimari & Özel Mobilya İmalatı',
+    location: 'Etiler, İstanbul',
+    badge: 'Özel İmalat Fit-Out',
+    beforeImage: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=1600&q=80',
+    afterImage: 'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1600&q=80',
+    thumbnail: 'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=150&q=80',
+  },
+  {
+    id: '3',
+    title: 'Tarihi Eser Restorasyonu',
+    subtitle: 'Tescilli Yapı Hasarlı Hali → Aslına Uygun Taş & Ahşap Konsolidasyonu',
+    location: 'Beyoğlu, İstanbul',
+    badge: 'Anıtlar Kurulu Onaylı',
+    beforeImage: 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=1600&q=80',
+    afterImage: 'https://images.unsplash.com/photo-1600566753376-12c8ab7fb75b?auto=format&fit=crop&w=1600&q=80',
+    thumbnail: 'https://images.unsplash.com/photo-1600566753376-12c8ab7fb75b?auto=format&fit=crop&w=150&q=80',
+  },
+];
+
+const DEFAULT_HERO_SLIDES: HeroSlide[] = [
+  {
+    id: '1',
+    category: 'KENTSEL DÖNÜŞÜM',
+    title: 'DEPREME DAYANIKLI VE GELECEĞE DEĞER KATAN YAPILAR',
+    description:
+      'Riskli binalarınızı sismik izolasyonlu, C40/C50 beton mukavemetli ve modern mimariye sahip güvenli yaşam alanlarına dönüştürüyoruz.',
+    image:
+      'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=2000&q=80',
+    link: '/hizmetler#kentsel-donusum',
+  },
+  {
+    id: '2',
+    category: 'TADİLAT & DEKORASYON',
+    title: 'ESTETİK İÇ MİMARİ VE ANAHTAR TESLİM UYGULAMALAR',
+    description:
+      'Konut, villa ve ticari mekanlarda fonksiyonel alan kurgusu, özel imalat mobilyalar ve yüksek işçilik kalitesi.',
+    image:
+      'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=2000&q=80',
+    link: '/hizmetler#tadilat-dekorasyon',
+  },
+  {
+    id: '3',
+    category: 'RESTORASYON',
+    title: 'TARİHİ ESER VE TESCİLLİ YAPILARIN ASLINA UYGUN RESTORASYONU',
+    description:
+      'Tarihi tescilli yapıların uzman restorasyon teknikleriyle taş ve ahşap konsolidasyonu ve aslına uygun yenilenmesi.',
+    image:
+      'https://images.unsplash.com/photo-1600566753376-12c8ab7fb75b?auto=format&fit=crop&w=2000&q=80',
+    link: '/hizmetler#restorasyon',
+  },
+  {
+    id: '4',
+    category: 'KONUT PROJELERİ',
+    title: 'PRESTİJLİ REZİDANS VE LÜKS YAŞAM ALANLARI',
+    description:
+      'Akıllı ev otomasyonuna ve geniş peyzaj alanlarına sahip 500+ aileye teslim ettiğimiz güvenli konutlar.',
+    image:
+      'https://images.unsplash.com/photo-1613977257363-707ba9348227?auto=format&fit=crop&w=2000&q=80',
+    link: '/hizmetler#konut-projeleri',
+  },
+];
+
+// Helper to upload image file to Supabase Storage bucket 'project-images'
+export async function uploadImageToSupabase(file: File): Promise<{ success: boolean; url: string }> {
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${fileExt}`;
+      const filePath = `uploads/${fileName}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from('project-images')
+        .upload(filePath, file, { cacheControl: '3600', upsert: true });
+
+      if (uploadError) {
+        throw uploadError;
+      }
+
+      const { data: publicUrlData } = supabase.storage
+        .from('project-images')
+        .getPublicUrl(filePath);
+
+      return { success: true, url: publicUrlData.publicUrl };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Yükleme hatası';
+      console.error('Supabase Storage upload error:', msg);
+      return { success: false, url: '' };
+    }
+  }
+
+  // Fallback to local Object URL for demo
+  const mockUrl = URL.createObjectURL(file);
+  return { success: true, url: mockUrl };
+}
+
+export async function getProjects(category: ProjectCategory = 'Tümü'): Promise<Project[]> {
+  let projects: Project[] = [];
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      let query = supabase.from('projects').select('*').order('created_at', { ascending: false });
+      if (category !== 'Tümü') {
+        query = query.eq('category', category);
+      }
+      const { data, error } = await query;
+      if (!error && data && data.length > 0) {
+        return data as Project[];
+      }
+    } catch (err) {
+      console.warn('Supabase fetch error, falling back:', err);
+    }
+  }
+
+  // Fallback to LocalStorage + Mock Data
+  if (typeof window !== 'undefined') {
+    const saved = localStorage.getItem('sahinlife_custom_projects');
+    if (saved) {
+      try {
+        const customProjects = JSON.parse(saved) as Project[];
+        projects = [...customProjects, ...MOCK_PROJECTS];
+      } catch (e) {
+        projects = MOCK_PROJECTS;
+      }
+    } else {
+      projects = MOCK_PROJECTS;
+    }
+  } else {
+    projects = MOCK_PROJECTS;
+  }
+
+  if (category === 'Tümü') {
+    return projects;
+  }
+  return projects.filter((p) => p.category === category);
+}
+
+export async function addProject(project: Omit<Project, 'id' | 'created_at'>): Promise<Project> {
+  const newProject: Project = {
+    ...project,
+    id: Date.now().toString(),
+    created_at: new Date().toISOString(),
+  };
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data, error } = await supabase.from('projects').insert([newProject]).select().single();
+      if (!error && data) {
+        return data as Project;
+      }
+    } catch (err) {
+      console.warn('Supabase insert error, saving to local storage:', err);
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    const saved = localStorage.getItem('sahinlife_custom_projects');
+    const existing = saved ? JSON.parse(saved) : [];
+    const updated = [newProject, ...existing];
+    localStorage.setItem('sahinlife_custom_projects', JSON.stringify(updated));
+  }
+
+  return newProject;
+}
+
+export async function deleteProject(id: string): Promise<boolean> {
+  if (isSupabaseConfigured && supabase) {
+    try {
+      await supabase.from('projects').delete().eq('id', id);
+    } catch (err) {
+      console.warn('Supabase delete error:', err);
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    const saved = localStorage.getItem('sahinlife_custom_projects');
+    if (saved) {
+      const existing = JSON.parse(saved) as Project[];
+      const updated = existing.filter((p) => p.id !== id);
+      localStorage.setItem('sahinlife_custom_projects', JSON.stringify(updated));
+    }
+  }
+
+  return true;
+}
+
+export async function getBeforeAfterItems(): Promise<BeforeAfterItem[]> {
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data, error } = await supabase.from('before_after_items').select('*').order('created_at', { ascending: false });
+      if (!error && data && data.length > 0) {
+        return data as BeforeAfterItem[];
+      }
+    } catch (err) {
+      console.warn('Supabase fetch before/after error:', err);
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    const saved = localStorage.getItem('sahinlife_before_after');
+    if (saved) {
+      try {
+        return JSON.parse(saved) as BeforeAfterItem[];
+      } catch (e) {
+        return DEFAULT_BEFORE_AFTER;
+      }
+    }
+  }
+  return DEFAULT_BEFORE_AFTER;
+}
+
+export async function addBeforeAfterItem(item: Omit<BeforeAfterItem, 'id'>): Promise<BeforeAfterItem> {
+  const newItem: BeforeAfterItem = {
+    ...item,
+    id: Date.now().toString(),
+  };
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data, error } = await supabase.from('before_after_items').insert([newItem]).select().single();
+      if (!error && data) {
+        return data as BeforeAfterItem;
+      }
+    } catch (err) {
+      console.warn('Supabase insert before/after error:', err);
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    const current = await getBeforeAfterItems();
+    const updated = [newItem, ...current];
+    localStorage.setItem('sahinlife_before_after', JSON.stringify(updated));
+  }
+
+  return newItem;
+}
+
+export async function deleteBeforeAfterItem(id: string): Promise<boolean> {
+  if (isSupabaseConfigured && supabase) {
+    try {
+      await supabase.from('before_after_items').delete().eq('id', id);
+    } catch (err) {
+      console.warn('Supabase delete before/after error:', err);
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    const current = await getBeforeAfterItems();
+    const updated = current.filter((item) => item.id !== id);
+    localStorage.setItem('sahinlife_before_after', JSON.stringify(updated));
+  }
+  return true;
+}
+
+// Hero Slider Functions
+export async function getHeroSlides(): Promise<HeroSlide[]> {
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data, error } = await supabase.from('hero_slides').select('*').order('created_at', { ascending: true });
+      if (!error && data && data.length > 0) {
+        return data as HeroSlide[];
+      }
+    } catch (err) {
+      console.warn('Supabase fetch hero slides error:', err);
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    const saved = localStorage.getItem('sahinlife_hero_slides');
+    if (saved) {
+      try {
+        return JSON.parse(saved) as HeroSlide[];
+      } catch (e) {
+        return DEFAULT_HERO_SLIDES;
+      }
+    }
+  }
+  return DEFAULT_HERO_SLIDES;
+}
+
+export async function addHeroSlide(slide: Omit<HeroSlide, 'id'>): Promise<HeroSlide> {
+  const newSlide: HeroSlide = {
+    ...slide,
+    id: Date.now().toString(),
+  };
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data, error } = await supabase.from('hero_slides').insert([newSlide]).select().single();
+      if (!error && data) {
+        return data as HeroSlide;
+      }
+    } catch (err) {
+      console.warn('Supabase insert hero slide error:', err);
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    const current = await getHeroSlides();
+    const updated = [...current, newSlide];
+    localStorage.setItem('sahinlife_hero_slides', JSON.stringify(updated));
+  }
+
+  return newSlide;
+}
+
+export async function deleteHeroSlide(id: string): Promise<boolean> {
+  if (isSupabaseConfigured && supabase) {
+    try {
+      await supabase.from('hero_slides').delete().eq('id', id);
+    } catch (err) {
+      console.warn('Supabase delete hero slide error:', err);
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    const current = await getHeroSlides();
+    const updated = current.filter((item) => item.id !== id);
+    localStorage.setItem('sahinlife_hero_slides', JSON.stringify(updated));
+  }
+  return true;
+}
+
+export async function getProjectBySlug(slug: string): Promise<Project | null> {
+  const projects = await getProjects('Tümü');
+  return projects.find((p) => p.slug === slug) || null;
+}
+
+export async function getFeaturedProjects(): Promise<Project[]> {
+  const projects = await getProjects('Tümü');
+  return projects.filter((p) => p.featured);
+}
+
+export async function submitContactForm(formData: ContactFormData): Promise<{ success: boolean; message: string }> {
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { error } = await supabase.from('contact_requests').insert([
+        {
+          full_name: formData.full_name,
+          email: formData.email,
+          phone: formData.phone,
+          service_type: formData.service_type,
+          message: formData.message,
+        },
+      ]);
+      if (error) throw error;
+      return { success: true, message: 'Talebiniz Supabase veritabanına kaydedildi!' };
+    } catch (err: unknown) {
+      const errorMessage = err instanceof Error ? err.message : 'Bilinmeyen bir hata';
+      return { success: false, message: `Gönderim hatası: ${errorMessage}` };
+    }
+  }
+
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  return {
+    success: true,
+    message: 'Talebiniz alındı! (Demo modunda kaydedildi.)',
+  };
+}

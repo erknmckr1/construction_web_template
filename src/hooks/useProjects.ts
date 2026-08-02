@@ -1,0 +1,25 @@
+import { useQuery } from '@tanstack/react-query';
+import { getProjects, getProjectBySlug, getFeaturedProjects } from '../services/projectService';
+import { ProjectCategory } from '../types/project';
+
+export function useProjects(category: ProjectCategory = 'Tümü') {
+  return useQuery({
+    queryKey: ['projects', category],
+    queryFn: () => getProjects(category),
+  });
+}
+
+export function useFeaturedProjects() {
+  return useQuery({
+    queryKey: ['projects', 'featured'],
+    queryFn: () => getFeaturedProjects(),
+  });
+}
+
+export function useProjectBySlug(slug: string) {
+  return useQuery({
+    queryKey: ['project', slug],
+    queryFn: () => getProjectBySlug(slug),
+    enabled: Boolean(slug),
+  });
+}

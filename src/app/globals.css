@@ -1,0 +1,223 @@
+@import "tailwindcss";
+
+@variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  body {
+    background-color: #0F1117;
+    color: #F8FAFC;
+    font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+    transition: background-color 0.3s ease, color 0.3s ease;
+  }
+
+  html.light body {
+    background-color: #F8FAFC;
+    color: #0F172A;
+  }
+
+  html.dark body {
+    background-color: #0F1117;
+    color: #F8FAFC;
+  }
+}
+
+/* =========================================================
+   LIGHT MODE SYSTEM OVERRIDES (SECTIONS, CARDS & FOOTER)
+   ========================================================= */
+html.light main section:not(.hero-section),
+html.light div.bg-slate-950:not(.hero-section),
+html.light section.bg-slate-950:not(.hero-section) {
+  background-color: #F8FAFC !important;
+  color: #0F172A !important;
+}
+
+html.light .bg-slate-900:not(.hero-section):not(.before-after-overlay-card) {
+  background-color: #FFFFFF !important;
+  border-color: #E2E8F0 !important;
+  color: #0F172A !important;
+}
+
+html.light .bg-slate-950\/85 {
+  background-color: rgba(255, 255, 255, 0.95) !important;
+}
+
+html.light .bg-slate-900\/60 {
+  background-color: #F1F5F9 !important;
+}
+
+html.light .text-white:not(.before-after-overlay-text):not(.force-white),
+html.light .text-slate-100:not(.before-after-overlay-text):not(.force-white),
+html.light .text-slate-50:not(.before-after-overlay-text):not(.force-white) {
+  color: #0F172A !important;
+}
+
+html.light .text-slate-200:not(.before-after-overlay-subtext):not(.force-white),
+html.light .text-slate-300:not(.before-after-overlay-subtext):not(.force-white),
+html.light .text-slate-400:not(.before-after-overlay-subtext):not(.force-white) {
+  color: #475569 !important;
+}
+
+html.light .border-slate-800:not(.hero-section),
+html.light .border-slate-900:not(.hero-section) {
+  border-color: #E2E8F0 !important;
+}
+
+/* LIGHT MODE FOOTER OVERRIDES */
+html.light footer {
+  background-color: #FFFFFF !important;
+  border-color: #E2E8F0 !important;
+  color: #475569 !important;
+}
+
+html.light footer h4,
+html.light footer .text-slate-100 {
+  color: #0F172A !important;
+}
+
+html.light footer .bg-slate-900 {
+  background-color: #F1F5F9 !important;
+  border-color: #E2E8F0 !important;
+}
+
+/* =========================================================
+   DARK MODE SYSTEM OVERRIDES (SECTIONS, CARDS & FOOTER)
+   ========================================================= */
+html.dark main section:not(.hero-section),
+html.dark div.bg-slate-950,
+html.dark section.bg-slate-950 {
+  background-color: #0F1117 !important;
+  color: #F8FAFC !important;
+}
+
+html.dark .bg-slate-900 {
+  background-color: #161922 !important;
+  border-color: #1E2330 !important;
+  color: #F8FAFC !important;
+}
+
+html.dark .text-white,
+html.dark .text-slate-100,
+html.dark .text-slate-50 {
+  color: #F8FAFC !important;
+}
+
+html.dark .text-slate-200,
+html.dark .text-slate-300,
+html.dark .text-slate-400 {
+  color: #CBD5E1 !important;
+}
+
+html.dark .border-slate-800,
+html.dark .border-slate-900 {
+  border-color: #1E2330 !important;
+}
+
+/* DARK MODE FOOTER OVERRIDES */
+html.dark footer {
+  background-color: #0F1117 !important;
+  border-color: #1E2330 !important;
+  color: #CBD5E1 !important;
+}
+
+html.dark footer h4,
+html.dark footer .text-slate-100 {
+  color: #F8FAFC !important;
+}
+
+html.dark footer .bg-slate-900 {
+  background-color: #161922 !important;
+  border-color: #1E2330 !important;
+}
+
+/* =========================================================
+   SPECIAL EXEMPTIONS (HERO & HEADER TOP & BEFORE/AFTER OVERLAYS)
+   ========================================================= */
+html.light .hero-section,
+html.light .hero-section .text-white,
+html.light .hero-section .text-slate-50,
+html.light .hero-section .text-slate-100,
+html.light .hero-section .text-slate-200,
+html.light .hero-section .text-slate-300,
+html.light .hero-section button,
+html.light .hero-section svg,
+html.light .header-top-unscrolled .force-white,
+html.light .header-top-unscrolled svg,
+html.light .force-white {
+  color: #FFFFFF !important;
+}
+
+html.light .hero-section .text-amber-400 {
+  color: #FBBF24 !important;
+}
+
+html.light .hero-section .text-slate-400 {
+  color: #CBD5E1 !important;
+}
+
+html.light .before-after-overlay-text {
+  color: #FFFFFF !important;
+}
+
+html.light .before-after-overlay-subtext {
+  color: #E2E8F0 !important;
+}
+
+html.light .before-after-overlay-card {
+  background-color: rgba(15, 23, 42, 0.85) !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+}
+
+/* Logo filtering logic for crisp contrast on light/dark backgrounds */
+html.dark .theme-logo {
+  filter: brightness(0) invert(1);
+}
+
+html.light .theme-logo {
+  filter: brightness(0);
+}
+
+html.light .header-top-unscrolled .theme-logo {
+  filter: brightness(0) invert(1);
+}
+
+/* Continuous Infinite Marquee Animation (Right to Left) */
+@keyframes marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee 25s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #0F1117;
+}
+html.light ::-webkit-scrollbar-track {
+  background: #F1F5F9;
+}
+::-webkit-scrollbar-thumb {
+  background: #1E2330;
+  border-radius: 4px;
+}
+html.light ::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #D97706;
+}

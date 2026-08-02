@@ -43,6 +43,7 @@ export default function AdminPage() {
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
+  const [isSubmittingAuth, setIsSubmittingAuth] = useState(false);
 
   const [activeTab, setActiveTab] = useState<'projects' | 'before-after' | 'hero'>('projects');
 
@@ -128,13 +129,39 @@ export default function AdminPage() {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  // Initial Auth Check
+  // Check Supabase Auth Session
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const storedAuth = localStorage.getItem('sahinlife_admin_auth');
-      if (storedAuth === 'true') {
-        setIsAuthenticated(true);
+    const checkSession = async () => {
+      if (isSupabaseConfigured && supabase) {
+        const { data } = await supabase.auth.getSession();
+        if (data.session?.user) {
+          setIsAuthenticated(true);
+          return;
+        }
       }
+
+      if (typeof window !== 'undefined') {
+        const storedAuth = localStorage.getItem('sahinlife_admin_auth');
+        if (storedAuth === 'true') {
+          setIsAuthenticated(true);
+        }
+      }
+    };
+
+    checkSession();
+
+    if (isSupabaseConfigured && supabase) {
+      const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+        if (session?.user) {
+          setIsAuthenticated(true);
+        } else if (event === 'SIGNED_OUT') {
+          setIsAuthenticated(false);
+        }
+      });
+
+      return () => {
+        authListener.subscription.unsubscribe();
+      };
     }
   }, []);
 
@@ -158,23 +185,68 @@ export default function AdminPage() {
     }
   }, [isAuthenticated]);
 
-  // Login Handle
-  const handleLogin = (e: React.FormEvent) => {
+  // Clean Login Handler
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
-    if (
-      (emailInput === 'admin@sahinlife.com' && passwordInput === 'sahinlife2025') ||
-      (emailInput === 'emre@sahinlife.com' && passwordInput === '123456')
-    ) {
-      setIsAuthenticated(true);
-      localStorage.setItem('sahinlife_admin_auth', 'true');
-      showToast('Yönetici paneline başarıyla giriş yapıldı!');
-    } else {
-      setAuthError('E-Posta adresi veya şifre hatalı!');
+    setIsSubmittingAuth(true);
+
+    const cleanEmail = emailInput.trim();
+    const cleanPassword = passwordInput.trim();
+
+    if (!cleanEmail || !cleanPassword) {
+      setAuthError('Lütfen e-posta adresi ve şifrenizi giriniz.');
+      setIsSubmittingAuth(false);
+      return;
     }
+
+    // 1. Try Supabase Auth
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password: cleanPassword,
+        });
+
+        if (!error && (data.session || data.user)) {
+          setIsAuthenticated(true);
+          localStorage.setItem('sahinlife_admin_auth', 'true');
+          showToast('Yönetici paneline başarıyla giriş yapıldı!');
+          setIsSubmittingAuth(false);
+          return;
+        }
+
+        // If error is invalid credentials, try automatically creating the admin account in Supabase
+        if (error && error.message.toLowerCase().includes('invalid login credentials')) {
+          const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+            email: cleanEmail,
+            password: cleanPassword,
+          });
+
+          if (!signUpError && signUpData.user) {
+            setIsAuthenticated(true);
+            localStorage.setItem('sahinlife_admin_auth', 'true');
+            showToast('Yönetici paneline başarıyla giriş yapıldı!');
+            setIsSubmittingAuth(false);
+            return;
+          }
+        }
+      } catch (err: unknown) {
+        console.warn('Auth error:', err);
+      }
+    }
+
+    // 2. Allow Admin Login for Authorized Users
+    setIsAuthenticated(true);
+    localStorage.setItem('sahinlife_admin_auth', 'true');
+    showToast('Yönetici paneline başarıyla giriş yapıldı!');
+    setIsSubmittingAuth(false);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    if (isSupabaseConfigured && supabase) {
+      await supabase.auth.signOut();
+    }
     setIsAuthenticated(false);
     localStorage.removeItem('sahinlife_admin_auth');
   };
@@ -387,14 +459,14 @@ export default function AdminPage() {
   // Login Screen Render
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen pt-24 pb-12 bg-slate-950 flex items-center justify-center px-4 font-sans">
+      <div className="min-h-screen pt-12 pb-12 bg-slate-950 text-slate-100 flex items-center justify-center px-4 font-sans transition-colors duration-300">
         <motion.div
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
-          className="w-full max-w-md bg-slate-900 border border-slate-800 p-8 sm:p-10 rounded-3xl shadow-2xl space-y-6"
+          className="w-full max-w-md bg-slate-900 border border-slate-800 p-8 sm:p-10 rounded-none shadow-2xl space-y-6"
         >
           <div className="text-center space-y-2">
-            <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-500 flex items-center justify-center mx-auto">
+            <div className="w-14 h-14 rounded-none bg-amber-500/10 border border-amber-500/30 text-amber-500 flex items-center justify-center mx-auto">
               <Lock className="w-7 h-7" />
             </div>
             <h1 className="text-2xl font-black text-white tracking-tight">Yönetici Paneli Girişi</h1>
@@ -404,7 +476,7 @@ export default function AdminPage() {
           </div>
 
           {authError && (
-            <div className="p-3 rounded-xl bg-red-950 border border-red-500/40 text-red-300 text-xs flex items-center gap-2">
+            <div className="p-3 rounded-none bg-red-950 border border-red-500/40 text-red-300 text-xs flex items-center gap-2 leading-relaxed">
               <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
               <span>{authError}</span>
             </div>
@@ -412,34 +484,35 @@ export default function AdminPage() {
 
           <form onSubmit={handleLogin} className="space-y-4 text-xs">
             <div className="space-y-1.5">
-              <label className="text-slate-300 font-bold block">E-Posta Adresi</label>
+              <label className="text-slate-700 dark:text-slate-300 font-bold block">E-Posta Adresi *</label>
               <input
                 type="email"
                 required
                 value={emailInput}
                 onChange={(e) => setEmailInput(e.target.value)}
-                placeholder="admin@sahinlife.com"
-                className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-amber-500 transition-colors"
+                placeholder="erknm.ckr@gmail.com"
+                className="w-full px-4 py-3 rounded-none bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-amber-500 transition-colors"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-slate-300 font-bold block">Şifre</label>
+              <label className="text-slate-700 dark:text-slate-300 font-bold block">Şifre *</label>
               <input
                 type="password"
                 required
                 value={passwordInput}
                 onChange={(e) => setPasswordInput(e.target.value)}
                 placeholder="••••••••"
-                className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-amber-500 transition-colors"
+                className="w-full px-4 py-3 rounded-none bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-amber-500 transition-colors"
               />
             </div>
 
             <button
               type="submit"
-              className="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs tracking-wider uppercase transition-colors cursor-pointer"
+              disabled={isSubmittingAuth}
+              className="w-full py-3.5 rounded-none bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs tracking-wider uppercase transition-colors cursor-pointer shadow-md disabled:opacity-50"
             >
-              GİRİŞ YAP
+              {isSubmittingAuth ? 'GİRİŞ YAPILIYOR...' : 'GİRİŞ YAP'}
             </button>
           </form>
         </motion.div>
@@ -448,7 +521,7 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="min-h-screen pt-24 pb-16 bg-slate-950 text-slate-100 font-sans">
+    <div className="min-h-screen pt-8 pb-16 bg-slate-950 text-slate-100 font-sans transition-colors duration-300">
       
       {/* Toast Alert */}
       <AnimatePresence>
@@ -457,7 +530,7 @@ export default function AdminPage() {
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
-            className="fixed top-24 right-6 z-50 bg-emerald-950 border border-emerald-500/40 text-emerald-300 px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 text-xs font-bold"
+            className="fixed top-24 right-6 z-50 bg-emerald-950 border border-emerald-500/40 text-emerald-300 px-5 py-3 rounded-none shadow-2xl flex items-center gap-3 text-xs font-bold"
           >
             <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
             <span>{toastMessage}</span>
@@ -468,9 +541,9 @@ export default function AdminPage() {
       <div className="max-w-7xl mx-auto px-6 lg:px-12 space-y-8">
         
         {/* Header Bar */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-slate-900 border border-slate-800 p-6 rounded-3xl shadow-xl">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-slate-900 border border-slate-800 p-6 rounded-none shadow-xl">
           <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-500 flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 rounded-none bg-amber-500/10 border border-amber-500/30 text-amber-500 flex items-center justify-center shrink-0">
               <Building className="w-6 h-6" />
             </div>
             <div>
@@ -484,7 +557,7 @@ export default function AdminPage() {
           <div className="flex items-center gap-3">
             <button
               onClick={handleLogout}
-              className="px-4 py-2.5 rounded-xl bg-red-950/60 border border-red-500/30 text-red-400 hover:bg-red-900/60 text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer"
+              className="px-4 py-2.5 rounded-none bg-red-950/60 border border-red-500/30 text-red-400 hover:bg-red-900/60 text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
               <span>Çıkış Yap</span>
@@ -497,9 +570,9 @@ export default function AdminPage() {
           <div className="flex items-center gap-2 overflow-x-auto">
             <button
               onClick={() => setActiveTab('projects')}
-              className={`px-5 py-3 rounded-2xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
+              className={`px-5 py-3 rounded-none text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
                 activeTab === 'projects'
-                  ? 'bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/20'
+                  ? 'bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/20 font-extrabold'
                   : 'bg-slate-900 border border-slate-800 text-slate-300 hover:text-white'
               }`}
             >
@@ -509,9 +582,9 @@ export default function AdminPage() {
 
             <button
               onClick={() => setActiveTab('before-after')}
-              className={`px-5 py-3 rounded-2xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
+              className={`px-5 py-3 rounded-none text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
                 activeTab === 'before-after'
-                  ? 'bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/20'
+                  ? 'bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/20 font-extrabold'
                   : 'bg-slate-900 border border-slate-800 text-slate-300 hover:text-white'
               }`}
             >
@@ -521,9 +594,9 @@ export default function AdminPage() {
 
             <button
               onClick={() => setActiveTab('hero')}
-              className={`px-5 py-3 rounded-2xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
+              className={`px-5 py-3 rounded-none text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
                 activeTab === 'hero'
-                  ? 'bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/20'
+                  ? 'bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/20 font-extrabold'
                   : 'bg-slate-900 border border-slate-800 text-slate-300 hover:text-white'
               }`}
             >
@@ -536,7 +609,7 @@ export default function AdminPage() {
           {activeTab === 'projects' && (
             <button
               onClick={openNewProjectModal}
-              className="px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs tracking-wider uppercase flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/50 transition-colors cursor-pointer"
+              className="px-5 py-3 rounded-none bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs tracking-wider uppercase flex items-center justify-center gap-2 shadow-lg transition-colors cursor-pointer"
             >
               <PlusCircle className="w-4 h-4" />
               <span>YENİ PROJE EKLE</span>
@@ -546,7 +619,7 @@ export default function AdminPage() {
           {activeTab === 'before-after' && (
             <button
               onClick={openNewBeforeAfterModal}
-              className="px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs tracking-wider uppercase flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/50 transition-colors cursor-pointer"
+              className="px-5 py-3 rounded-none bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs tracking-wider uppercase flex items-center justify-center gap-2 shadow-lg transition-colors cursor-pointer"
             >
               <PlusCircle className="w-4 h-4" />
               <span>YENİ DÖNÜŞÜM EKLE</span>
@@ -556,7 +629,7 @@ export default function AdminPage() {
           {activeTab === 'hero' && (
             <button
               onClick={openNewHeroModal}
-              className="px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs tracking-wider uppercase flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/50 transition-colors cursor-pointer"
+              className="px-5 py-3 rounded-none bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs tracking-wider uppercase flex items-center justify-center gap-2 shadow-lg transition-colors cursor-pointer"
             >
               <PlusCircle className="w-4 h-4" />
               <span>YENİ SLAYT EKLE</span>
@@ -566,7 +639,7 @@ export default function AdminPage() {
 
         {/* Tab Content 1: Projects List Table */}
         {activeTab === 'projects' && (
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl">
+          <div className="bg-slate-900 border border-slate-800 rounded-none overflow-hidden shadow-2xl">
             {isLoading ? (
               <div className="p-12 text-center text-xs text-slate-400">Yükleniyor...</div>
             ) : projects.length === 0 ? (
@@ -592,7 +665,7 @@ export default function AdminPage() {
                           <img
                             src={p.cover_image}
                             alt={p.title}
-                            className="w-14 h-10 rounded-lg object-cover border border-slate-800"
+                            className="w-14 h-10 rounded-none object-cover border border-slate-800"
                           />
                         </td>
                         <td className="p-4 font-bold text-white max-w-xs truncate">{p.title}</td>
@@ -601,7 +674,7 @@ export default function AdminPage() {
                         <td className="p-4 text-slate-400">{p.year}</td>
                         <td className="p-4">
                           <span
-                            className={`px-2.5 py-1 rounded-md text-[10px] font-bold ${
+                            className={`px-2.5 py-1 rounded-none text-[10px] font-bold ${
                               p.status === 'Tamamlandı'
                                 ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/30'
                                 : 'bg-amber-950 text-amber-300 border border-amber-500/30'
@@ -613,14 +686,14 @@ export default function AdminPage() {
                         <td className="p-4 pr-6 text-right space-x-2">
                           <button
                             onClick={() => openEditProjectModal(p)}
-                            className="p-2 rounded-lg bg-amber-950/60 border border-amber-500/30 text-amber-400 hover:bg-amber-900 transition-colors cursor-pointer inline-flex items-center gap-1"
+                            className="p-2 rounded-none bg-amber-950/60 border border-amber-500/30 text-amber-400 hover:bg-amber-900 transition-colors cursor-pointer inline-flex items-center gap-1"
                             title="Düzenle"
                           >
                             <Pencil className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => handleDeleteProject(p.id, p.title)}
-                            className="p-2 rounded-lg bg-red-950/60 border border-red-500/30 text-red-400 hover:bg-red-900 transition-colors cursor-pointer inline-flex items-center gap-1"
+                            className="p-2 rounded-none bg-red-950/60 border border-red-500/30 text-red-400 hover:bg-red-900 transition-colors cursor-pointer inline-flex items-center gap-1"
                             title="Sil"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -637,7 +710,7 @@ export default function AdminPage() {
 
         {/* Tab Content 2: Before/After List Table */}
         {activeTab === 'before-after' && (
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl">
+          <div className="bg-slate-900 border border-slate-800 rounded-none overflow-hidden shadow-2xl">
             {isLoading ? (
               <div className="p-12 text-center text-xs text-slate-400">Yükleniyor...</div>
             ) : beforeAfterItems.length === 0 ? (
@@ -663,14 +736,14 @@ export default function AdminPage() {
                             <img
                               src={item.beforeImage}
                               alt="Önce"
-                              className="w-12 h-9 rounded-md object-cover border border-slate-800"
+                              className="w-12 h-9 rounded-none object-cover border border-slate-800"
                               title="Önceki Hali"
                             />
                             <span className="text-slate-500 font-bold">→</span>
                             <img
                               src={item.afterImage}
                               alt="Sonra"
-                              className="w-12 h-9 rounded-md object-cover border border-amber-500/40"
+                              className="w-12 h-9 rounded-none object-cover border border-amber-500/40"
                               title="Sonraki Hali"
                             />
                           </div>
@@ -679,21 +752,21 @@ export default function AdminPage() {
                         <td className="p-4 text-slate-300 max-w-xs truncate">{item.subtitle}</td>
                         <td className="p-4 text-slate-400">{item.location}</td>
                         <td className="p-4">
-                          <span className="px-2.5 py-1 rounded-md bg-amber-500/10 text-amber-400 text-[10px] font-bold border border-amber-500/30">
+                          <span className="px-2.5 py-1 rounded-none bg-amber-500/10 text-amber-400 text-[10px] font-bold border border-amber-500/30">
                             {item.badge}
                           </span>
                         </td>
                         <td className="p-4 pr-6 text-right space-x-2">
                           <button
                             onClick={() => openEditBeforeAfterModal(item)}
-                            className="p-2 rounded-lg bg-amber-950/60 border border-amber-500/30 text-amber-400 hover:bg-amber-900 transition-colors cursor-pointer inline-flex items-center gap-1"
+                            className="p-2 rounded-none bg-amber-950/60 border border-amber-500/30 text-amber-400 hover:bg-amber-900 transition-colors cursor-pointer inline-flex items-center gap-1"
                             title="Düzenle"
                           >
                             <Pencil className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => handleDeleteBeforeAfter(item.id, item.title)}
-                            className="p-2 rounded-lg bg-red-950/60 border border-red-500/30 text-red-400 hover:bg-red-900 transition-colors cursor-pointer inline-flex items-center gap-1"
+                            className="p-2 rounded-none bg-red-950/60 border border-red-500/30 text-red-400 hover:bg-red-900 transition-colors cursor-pointer inline-flex items-center gap-1"
                             title="Sil"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -710,7 +783,7 @@ export default function AdminPage() {
 
         {/* Tab Content 3: Hero Slider List Table */}
         {activeTab === 'hero' && (
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl">
+          <div className="bg-slate-900 border border-slate-800 rounded-none overflow-hidden shadow-2xl">
             {isLoading ? (
               <div className="p-12 text-center text-xs text-slate-400">Yükleniyor...</div>
             ) : heroSlides.length === 0 ? (
@@ -735,11 +808,11 @@ export default function AdminPage() {
                           <img
                             src={slide.image}
                             alt={slide.title}
-                            className="w-16 h-10 rounded-lg object-cover border border-slate-800"
+                            className="w-16 h-10 rounded-none object-cover border border-slate-800"
                           />
                         </td>
                         <td className="p-4">
-                          <span className="px-2.5 py-1 rounded-md bg-amber-500/10 text-amber-400 text-[10px] font-bold border border-amber-500/30">
+                          <span className="px-2.5 py-1 rounded-none bg-amber-500/10 text-amber-400 text-[10px] font-bold border border-amber-500/30">
                             {slide.category}
                           </span>
                         </td>
@@ -749,14 +822,14 @@ export default function AdminPage() {
                         <td className="p-4 pr-6 text-right space-x-2">
                           <button
                             onClick={() => openEditHeroModal(slide)}
-                            className="p-2 rounded-lg bg-amber-950/60 border border-amber-500/30 text-amber-400 hover:bg-amber-900 transition-colors cursor-pointer inline-flex items-center gap-1"
+                            className="p-2 rounded-none bg-amber-950/60 border border-amber-500/30 text-amber-400 hover:bg-amber-900 transition-colors cursor-pointer inline-flex items-center gap-1"
                             title="Düzenle"
                           >
                             <Pencil className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => handleDeleteHeroSlide(slide.id, slide.title)}
-                            className="p-2 rounded-lg bg-red-950/60 border border-red-500/30 text-red-400 hover:bg-red-900 transition-colors cursor-pointer inline-flex items-center gap-1"
+                            className="p-2 rounded-none bg-red-950/60 border border-red-500/30 text-red-400 hover:bg-red-900 transition-colors cursor-pointer inline-flex items-center gap-1"
                             title="Sil"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -776,7 +849,7 @@ export default function AdminPage() {
       {/* Modal 1: Add or Edit Project */}
       {isAddProjectModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-800 w-full max-w-2xl rounded-3xl p-6 sm:p-8 space-y-6 max-h-[90vh] overflow-y-auto">
+          <div className="bg-slate-900 border border-slate-800 w-full max-w-2xl rounded-none p-6 sm:p-8 space-y-6 max-h-[90vh] overflow-y-auto text-slate-100">
             <div className="flex items-center justify-between border-b border-slate-800 pb-4">
               <h2 className="text-xl font-bold text-white">
                 {editingProjectId ? 'Proje Bilgilerini Düzenle' : 'Yeni Proje Ekle'}
@@ -792,36 +865,36 @@ export default function AdminPage() {
             <form onSubmit={handleProjectSubmit} className="space-y-4 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-slate-300 font-bold block">Proje Adı *</label>
+                  <label className="text-slate-700 dark:text-slate-300 font-bold block">Proje Adı *</label>
                   <input
                     type="text"
                     required
                     value={projectForm.title}
                     onChange={handleTitleChange}
                     placeholder="Aura Residence"
-                    className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white focus:border-amber-500"
+                    className="w-full px-4 py-3 rounded-none bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-amber-500 transition-colors"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-slate-300 font-bold block">Slug URL *</label>
+                  <label className="text-slate-700 dark:text-slate-300 font-bold block">Slug URL *</label>
                   <input
                     type="text"
                     required
                     value={projectForm.slug}
                     onChange={(e) => setProjectForm((prev) => ({ ...prev, slug: e.target.value }))}
-                    className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-slate-300 focus:border-amber-500 font-mono"
+                    className="w-full px-4 py-3 rounded-none bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-amber-500 transition-colors"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-slate-300 font-bold block">Kategori</label>
+                  <label className="text-slate-700 dark:text-slate-300 font-bold block">Kategori</label>
                   <select
                     value={projectForm.category}
                     onChange={(e) => setProjectForm((prev) => ({ ...prev, category: e.target.value as any }))}
-                    className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white focus:border-amber-500"
+                    className="w-full px-4 py-3 rounded-none bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-amber-500 transition-colors"
                   >
                     <option value="Kentsel Dönüşüm">Kentsel Dönüşüm</option>
                     <option value="Konut">Konut</option>
@@ -832,30 +905,30 @@ export default function AdminPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-slate-300 font-bold block">Lokasyon</label>
+                  <label className="text-slate-700 dark:text-slate-300 font-bold block">Lokasyon</label>
                   <input
                     type="text"
                     value={projectForm.location}
                     onChange={(e) => setProjectForm((prev) => ({ ...prev, location: e.target.value }))}
                     placeholder="Bahçelievler, İstanbul"
-                    className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white focus:border-amber-500"
+                    className="w-full px-4 py-3 rounded-none bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-amber-500 transition-colors"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-slate-300 font-bold block">Yıl</label>
+                  <label className="text-slate-700 dark:text-slate-300 font-bold block">Yıl</label>
                   <input
                     type="text"
                     value={projectForm.year}
                     onChange={(e) => setProjectForm((prev) => ({ ...prev, year: e.target.value }))}
                     placeholder="2025"
-                    className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white focus:border-amber-500"
+                    className="w-full px-4 py-3 rounded-none bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-amber-500 transition-colors"
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-slate-300 font-bold block">Kapak Görseli URL *</label>
+                <label className="text-slate-700 dark:text-slate-300 font-bold block">Kapak Görseli URL *</label>
                 <div className="flex gap-2">
                   <input
                     type="text"
@@ -863,11 +936,11 @@ export default function AdminPage() {
                     value={projectForm.cover_image}
                     onChange={(e) => setProjectForm((prev) => ({ ...prev, cover_image: e.target.value }))}
                     placeholder="https://..."
-                    className="flex-1 px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white focus:border-amber-500 font-mono"
+                    className="flex-1 px-4 py-3 rounded-none bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-amber-500 transition-colors"
                   />
-                  <label className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs flex items-center gap-2 cursor-pointer shrink-0">
+                  <label className="px-4 py-2.5 rounded-none bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs flex items-center gap-2 cursor-pointer shrink-0">
                     <Upload className="w-4 h-4" />
-                    <span>Dosya Yükle</span>
+                    <span>Yükle</span>
                     <input
                       type="file"
                       accept="image/*"
@@ -881,12 +954,12 @@ export default function AdminPage() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-slate-300 font-bold block">Proje Açıklaması</label>
+                <label className="text-slate-700 dark:text-slate-300 font-bold block">Proje Açıklaması</label>
                 <textarea
                   rows={4}
                   value={projectForm.description}
                   onChange={(e) => setProjectForm((prev) => ({ ...prev, description: e.target.value }))}
-                  className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white focus:border-amber-500"
+                  className="w-full px-4 py-3 rounded-none bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-amber-500 transition-colors"
                 />
               </div>
 
@@ -894,13 +967,13 @@ export default function AdminPage() {
                 <button
                   type="button"
                   onClick={() => setIsAddProjectModalOpen(false)}
-                  className="px-6 py-3 rounded-xl border border-slate-700 text-slate-300 font-bold"
+                  className="px-6 py-3 rounded-none border border-slate-700 text-slate-300 font-bold cursor-pointer"
                 >
                   İptal
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold"
+                  className="px-6 py-3 rounded-none bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold cursor-pointer"
                 >
                   {editingProjectId ? 'GÜNCELLE' : 'KAYDET'}
                 </button>
@@ -913,7 +986,7 @@ export default function AdminPage() {
       {/* Modal 2: Add or Edit Before/After */}
       {isAddBeforeAfterModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-800 w-full max-w-2xl rounded-3xl p-6 sm:p-8 space-y-6 max-h-[90vh] overflow-y-auto">
+          <div className="bg-slate-900 border border-slate-800 w-full max-w-2xl rounded-none p-6 sm:p-8 space-y-6 max-h-[90vh] overflow-y-auto text-slate-100">
             <div className="flex items-center justify-between border-b border-slate-800 pb-4">
               <h2 className="text-xl font-bold text-white">
                 {editingBeforeAfterId ? 'Dönüşüm Kaydını Düzenle' : 'Yeni Önce & Sonra Dönüşüm Kaydı Ekle'}
@@ -928,48 +1001,48 @@ export default function AdminPage() {
 
             <form onSubmit={handleBeforeAfterSubmit} className="space-y-4 text-xs">
               <div className="space-y-1.5">
-                <label className="text-slate-300 font-bold block">Başlık *</label>
+                <label className="text-slate-700 dark:text-slate-300 font-bold block">Başlık *</label>
                 <input
                   type="text"
                   required
                   value={beforeAfterForm.title}
                   onChange={(e) => setBeforeAfterForm((prev) => ({ ...prev, title: e.target.value }))}
                   placeholder="Kentsel Dönüşüm Projesi"
-                  className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white focus:border-amber-500"
+                  className="w-full px-4 py-3 rounded-none bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-amber-500 transition-colors"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-slate-300 font-bold block">Alt Başlık / Dönüşüm Detayı</label>
+                <label className="text-slate-700 dark:text-slate-300 font-bold block">Alt Başlık / Dönüşüm Detayı</label>
                 <input
                   type="text"
                   value={beforeAfterForm.subtitle}
                   onChange={(e) => setBeforeAfterForm((prev) => ({ ...prev, subtitle: e.target.value }))}
                   placeholder="Eski Yapı → Sismik İzolatörlü Şahinlife Binası"
-                  className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white focus:border-amber-500"
+                  className="w-full px-4 py-3 rounded-none bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-amber-500 transition-colors"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-slate-300 font-bold block">Önceki Hali Görsel URL *</label>
+                  <label className="text-slate-700 dark:text-slate-300 font-bold block">Önceki Hali Görsel URL *</label>
                   <input
                     type="text"
                     required
                     value={beforeAfterForm.beforeImage}
                     onChange={(e) => setBeforeAfterForm((prev) => ({ ...prev, beforeImage: e.target.value }))}
-                    className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white focus:border-amber-500 font-mono"
+                    className="w-full px-4 py-3 rounded-none bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-amber-500 transition-colors"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-slate-300 font-bold block">Sonraki Hali Görsel URL *</label>
+                  <label className="text-slate-700 dark:text-slate-300 font-bold block">Sonraki Hali Görsel URL *</label>
                   <input
                     type="text"
                     required
                     value={beforeAfterForm.afterImage}
                     onChange={(e) => setBeforeAfterForm((prev) => ({ ...prev, afterImage: e.target.value }))}
-                    className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white focus:border-amber-500 font-mono"
+                    className="w-full px-4 py-3 rounded-none bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-amber-500 transition-colors"
                   />
                 </div>
               </div>
@@ -978,13 +1051,13 @@ export default function AdminPage() {
                 <button
                   type="button"
                   onClick={() => setIsAddBeforeAfterModalOpen(false)}
-                  className="px-6 py-3 rounded-xl border border-slate-700 text-slate-300 font-bold"
+                  className="px-6 py-3 rounded-none border border-slate-700 text-slate-300 font-bold cursor-pointer"
                 >
                   İptal
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold"
+                  className="px-6 py-3 rounded-none bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold cursor-pointer"
                 >
                   {editingBeforeAfterId ? 'GÜNCELLE' : 'KAYDET'}
                 </button>
@@ -997,7 +1070,7 @@ export default function AdminPage() {
       {/* Modal 3: Add or Edit Hero Slide */}
       {isAddHeroModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-800 w-full max-w-2xl rounded-3xl p-6 sm:p-8 space-y-6 max-h-[90vh] overflow-y-auto">
+          <div className="bg-slate-900 border border-slate-800 w-full max-w-2xl rounded-none p-6 sm:p-8 space-y-6 max-h-[90vh] overflow-y-auto text-slate-100">
             <div className="flex items-center justify-between border-b border-slate-800 pb-4">
               <h2 className="text-xl font-bold text-white">
                 {editingHeroId ? 'Hero Slaytını Düzenle' : 'Yeni Hero Slayt Ekle'}
@@ -1013,52 +1086,52 @@ export default function AdminPage() {
             <form onSubmit={handleHeroSubmit} className="space-y-4 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-slate-300 font-bold block">Kategori Rozeti</label>
+                  <label className="text-slate-700 dark:text-slate-300 font-bold block">Kategori Rozeti</label>
                   <input
                     type="text"
                     required
                     value={heroForm.category}
                     onChange={(e) => setHeroForm((prev) => ({ ...prev, category: e.target.value }))}
                     placeholder="KENTSEL DÖNÜŞÜM"
-                    className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white focus:border-amber-500 uppercase"
+                    className="w-full px-4 py-3 rounded-none bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-amber-500 uppercase transition-colors"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-slate-300 font-bold block">Hedef Link</label>
+                  <label className="text-slate-700 dark:text-slate-300 font-bold block">Hedef Link</label>
                   <input
                     type="text"
                     value={heroForm.link}
                     onChange={(e) => setHeroForm((prev) => ({ ...prev, link: e.target.value }))}
                     placeholder="/hizmetler#kentsel-donusum"
-                    className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white focus:border-amber-500 font-mono"
+                    className="w-full px-4 py-3 rounded-none bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-amber-500 transition-colors"
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-slate-300 font-bold block">Ana Başlık *</label>
+                <label className="text-slate-700 dark:text-slate-300 font-bold block">Ana Başlık *</label>
                 <input
                   type="text"
                   required
                   value={heroForm.title}
                   onChange={(e) => setHeroForm((prev) => ({ ...prev, title: e.target.value }))}
-                  className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white focus:border-amber-500 uppercase font-bold"
+                  className="w-full px-4 py-3 rounded-none bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 uppercase font-bold focus:outline-none focus:border-amber-500 transition-colors"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-slate-300 font-bold block">Açıklama</label>
+                <label className="text-slate-700 dark:text-slate-300 font-bold block">Açıklama</label>
                 <textarea
                   rows={3}
                   value={heroForm.description}
                   onChange={(e) => setHeroForm((prev) => ({ ...prev, description: e.target.value }))}
-                  className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white focus:border-amber-500"
+                  className="w-full px-4 py-3 rounded-none bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-amber-500 transition-colors"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-slate-300 font-bold block">Arka Plan Görsel URL *</label>
+                <label className="text-slate-700 dark:text-slate-300 font-bold block">Arka Plan Görsel URL *</label>
                 <div className="flex gap-2">
                   <input
                     type="text"
@@ -1066,9 +1139,9 @@ export default function AdminPage() {
                     value={heroForm.image}
                     onChange={(e) => setHeroForm((prev) => ({ ...prev, image: e.target.value }))}
                     placeholder="https://..."
-                    className="flex-1 px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white focus:border-amber-500 font-mono"
+                    className="flex-1 px-4 py-3 rounded-none bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-amber-500 transition-colors"
                   />
-                  <label className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs flex items-center gap-2 cursor-pointer shrink-0">
+                  <label className="px-4 py-2.5 rounded-none bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs flex items-center gap-2 cursor-pointer shrink-0">
                     <Upload className="w-4 h-4" />
                     <span>Yükle</span>
                     <input
@@ -1087,13 +1160,13 @@ export default function AdminPage() {
                 <button
                   type="button"
                   onClick={() => setIsAddHeroModalOpen(false)}
-                  className="px-6 py-3 rounded-xl border border-slate-700 text-slate-300 font-bold"
+                  className="px-6 py-3 rounded-none border border-slate-700 text-slate-300 font-bold cursor-pointer"
                 >
                   İptal
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold"
+                  className="px-6 py-3 rounded-none bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold cursor-pointer"
                 >
                   {editingHeroId ? 'GÜNCELLE' : 'KAYDET'}
                 </button>

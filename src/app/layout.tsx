@@ -3,9 +3,7 @@ import { Inter } from 'next/font/google';
 import './globals.css';
 import QueryProvider from '../providers/QueryProvider';
 import { ThemeProvider } from '../providers/ThemeProvider';
-import Header from '../components/layout/Header';
-import Footer from '../components/layout/Footer';
-import WhatsAppButton from '../components/ui/WhatsAppButton';
+import ConditionalLayout from '../components/layout/ConditionalLayout';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
 
@@ -46,10 +44,7 @@ export default function RootLayout({
       <body className={`${inter.variable} bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-50 antialiased selection:bg-amber-500 selection:text-slate-950 flex flex-col min-h-screen transition-colors duration-300`}>
         <ThemeProvider>
           <QueryProvider>
-            <Header />
-            <main className="flex-1">{children}</main>
-            <Footer />
-            <WhatsAppButton />
+            <ConditionalLayout>{children}</ConditionalLayout>
           </QueryProvider>
         </ThemeProvider>
       </body>

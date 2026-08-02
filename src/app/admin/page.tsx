@@ -54,6 +54,7 @@ export default function AdminPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
 
   // Edit Mode states
   const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
@@ -78,8 +79,11 @@ export default function AdminPage() {
     cover_image: '',
     gallery: [] as string[],
     featured: true,
-    client: 'Şahinlife Gayrimenkul',
-    architect: 'Şahinlife Mimarlık',
+    client: '',
+    architect: '',
+    scope: '',
+    role: '',
+    long_description: '',
   });
 
   // New/Edit Before/After Form
@@ -254,6 +258,7 @@ export default function AdminPage() {
   // Project Open for Add vs Edit
   const openNewProjectModal = () => {
     setEditingProjectId(null);
+    setModalError(null);
     setProjectForm({
       title: '',
       slug: '',
@@ -266,14 +271,18 @@ export default function AdminPage() {
       cover_image: '',
       gallery: [],
       featured: true,
-      client: 'Şahinlife Gayrimenkul',
-      architect: 'Şahinlife Mimarlık',
+      client: '',
+      architect: '',
+      scope: '',
+      role: '',
+      long_description: '',
     });
     setIsAddProjectModalOpen(true);
   };
 
   const openEditProjectModal = (p: Project) => {
     setEditingProjectId(p.id);
+    setModalError(null);
     setProjectForm({
       title: p.title,
       slug: p.slug,
@@ -286,8 +295,11 @@ export default function AdminPage() {
       cover_image: p.cover_image,
       gallery: p.gallery || [],
       featured: p.featured,
-      client: p.client || 'Şahinlife Gayrimenkul',
-      architect: p.architect || 'Şahinlife Mimarlık',
+      client: p.client || '',
+      architect: p.architect || '',
+      scope: p.scope || '',
+      role: p.role || '',
+      long_description: p.long_description || '',
     });
     setIsAddProjectModalOpen(true);
   };
@@ -295,22 +307,29 @@ export default function AdminPage() {
   // Project Submit (Create or Update)
   const handleProjectSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setModalError(null);
     if (!projectForm.title || !projectForm.cover_image) {
-      alert('Lütfen proje başlığını ve kapak görselini giriniz!');
+      setModalError('Lütfen proje başlığını ve kapak görselini giriniz!');
       return;
     }
 
     if (editingProjectId) {
       await updateProject(editingProjectId, projectForm);
       showToast(`"${projectForm.title}" projesi başarıyla güncellendi!`);
+      setIsAddProjectModalOpen(false);
+      setEditingProjectId(null);
+      loadData();
     } else {
-      await addProject(projectForm);
+      const result = await addProject(projectForm);
+      if (!result.success) {
+        setModalError(`Kayıt hatası: ${result.error}`);
+        return;
+      }
       showToast(`"${projectForm.title}" projesi başarıyla eklendi!`);
+      setIsAddProjectModalOpen(false);
+      setEditingProjectId(null);
+      loadData();
     }
-
-    setIsAddProjectModalOpen(false);
-    setEditingProjectId(null);
-    loadData();
   };
 
   const handleDeleteProject = async (id: string, title: string) => {
@@ -863,39 +882,36 @@ export default function AdminPage() {
             </div>
 
             <form onSubmit={handleProjectSubmit} className="space-y-4 text-xs">
+              {modalError && (
+                <div className="p-3 rounded-none bg-red-950 border border-red-500/40 text-red-300 text-xs flex items-start gap-2 leading-relaxed">
+                  <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                  <span>{modalError}</span>
+                </div>
+              )}
+
+              {/* Row 1: Title + Slug */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-slate-700 dark:text-slate-300 font-bold block">Proje Adı *</label>
-                  <input
-                    type="text"
-                    required
-                    value={projectForm.title}
-                    onChange={handleTitleChange}
+                  <label className="text-slate-300 font-bold block">Proje Adı *</label>
+                  <input type="text" required value={projectForm.title} onChange={handleTitleChange}
                     placeholder="Aura Residence"
-                    className="w-full px-4 py-3 rounded-none bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-amber-500 transition-colors"
-                  />
+                    className="w-full px-4 py-3 rounded-none bg-slate-950 border border-slate-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500 transition-colors" />
                 </div>
-
                 <div className="space-y-1.5">
-                  <label className="text-slate-700 dark:text-slate-300 font-bold block">Slug URL *</label>
-                  <input
-                    type="text"
-                    required
-                    value={projectForm.slug}
+                  <label className="text-slate-300 font-bold block">Slug URL *</label>
+                  <input type="text" required value={projectForm.slug}
                     onChange={(e) => setProjectForm((prev) => ({ ...prev, slug: e.target.value }))}
-                    className="w-full px-4 py-3 rounded-none bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-amber-500 transition-colors"
-                  />
+                    className="w-full px-4 py-3 rounded-none bg-slate-950 border border-slate-700 text-slate-100 font-mono focus:outline-none focus:border-amber-500 transition-colors" />
                 </div>
               </div>
 
+              {/* Row 2: Category + Location + Year */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-slate-700 dark:text-slate-300 font-bold block">Kategori</label>
-                  <select
-                    value={projectForm.category}
+                  <label className="text-slate-300 font-bold block">Kategori</label>
+                  <select value={projectForm.category}
                     onChange={(e) => setProjectForm((prev) => ({ ...prev, category: e.target.value as any }))}
-                    className="w-full px-4 py-3 rounded-none bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-amber-500 transition-colors"
-                  >
+                    className="w-full px-4 py-3 rounded-none bg-slate-950 border border-slate-700 text-slate-100 focus:outline-none focus:border-amber-500 transition-colors">
                     <option value="Kentsel Dönüşüm">Kentsel Dönüşüm</option>
                     <option value="Konut">Konut</option>
                     <option value="Tadilat & Dekorasyon">Tadilat & Dekorasyon</option>
@@ -903,78 +919,167 @@ export default function AdminPage() {
                     <option value="İç Mimari & Taahhüt">İç Mimari & Taahhüt</option>
                   </select>
                 </div>
-
                 <div className="space-y-1.5">
-                  <label className="text-slate-700 dark:text-slate-300 font-bold block">Lokasyon</label>
-                  <input
-                    type="text"
-                    value={projectForm.location}
+                  <label className="text-slate-300 font-bold block">Lokasyon</label>
+                  <input type="text" value={projectForm.location}
                     onChange={(e) => setProjectForm((prev) => ({ ...prev, location: e.target.value }))}
                     placeholder="Bahçelievler, İstanbul"
-                    className="w-full px-4 py-3 rounded-none bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-amber-500 transition-colors"
-                  />
+                    className="w-full px-4 py-3 rounded-none bg-slate-950 border border-slate-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500 transition-colors" />
                 </div>
-
                 <div className="space-y-1.5">
-                  <label className="text-slate-700 dark:text-slate-300 font-bold block">Yıl</label>
-                  <input
-                    type="text"
-                    value={projectForm.year}
+                  <label className="text-slate-300 font-bold block">Yıl</label>
+                  <input type="text" value={projectForm.year}
                     onChange={(e) => setProjectForm((prev) => ({ ...prev, year: e.target.value }))}
                     placeholder="2025"
-                    className="w-full px-4 py-3 rounded-none bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-amber-500 transition-colors"
-                  />
+                    className="w-full px-4 py-3 rounded-none bg-slate-950 border border-slate-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500 transition-colors" />
                 </div>
               </div>
 
+              {/* Row 3: Area + Status + Featured */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-slate-300 font-bold block">Toplam Alan (m²)</label>
+                  <input type="text" value={projectForm.area}
+                    onChange={(e) => setProjectForm((prev) => ({ ...prev, area: e.target.value }))}
+                    placeholder="1.200 m²"
+                    className="w-full px-4 py-3 rounded-none bg-slate-950 border border-slate-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500 transition-colors" />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-slate-300 font-bold block">Durum</label>
+                  <select value={projectForm.status}
+                    onChange={(e) => setProjectForm((prev) => ({ ...prev, status: e.target.value as any }))}
+                    className="w-full px-4 py-3 rounded-none bg-slate-950 border border-slate-700 text-slate-100 focus:outline-none focus:border-amber-500 transition-colors">
+                    <option value="Tamamlandı">Tamamlandı</option>
+                    <option value="Devam Ediyor">Devam Ediyor</option>
+                    <option value="Planlanan">Planlanan</option>
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-slate-300 font-bold block">Öne Çıkar</label>
+                  <select value={projectForm.featured ? 'true' : 'false'}
+                    onChange={(e) => setProjectForm((prev) => ({ ...prev, featured: e.target.value === 'true' }))}
+                    className="w-full px-4 py-3 rounded-none bg-slate-950 border border-slate-700 text-slate-100 focus:outline-none focus:border-amber-500 transition-colors">
+                    <option value="true">Evet</option>
+                    <option value="false">Hayır</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Row 4: Client + Architect + Scope + Role */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-slate-300 font-bold block">İşveren</label>
+                  <input type="text" value={projectForm.client}
+                    onChange={(e) => setProjectForm((prev) => ({ ...prev, client: e.target.value }))}
+                    placeholder="Şahinlife Gayrimenkul"
+                    className="w-full px-4 py-3 rounded-none bg-slate-950 border border-slate-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500 transition-colors" />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-slate-300 font-bold block">Mimari Ofis</label>
+                  <input type="text" value={projectForm.architect}
+                    onChange={(e) => setProjectForm((prev) => ({ ...prev, architect: e.target.value }))}
+                    placeholder="Şahinlife Mimarlık"
+                    className="w-full px-4 py-3 rounded-none bg-slate-950 border border-slate-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500 transition-colors" />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-slate-300 font-bold block">İş Kapsamı</label>
+                  <input type="text" value={projectForm.scope}
+                    onChange={(e) => setProjectForm((prev) => ({ ...prev, scope: e.target.value }))}
+                    placeholder="Proje Uygulama & Taahhüt"
+                    className="w-full px-4 py-3 rounded-none bg-slate-950 border border-slate-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500 transition-colors" />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-slate-300 font-bold block">Firma Rolü</label>
+                  <input type="text" value={projectForm.role}
+                    onChange={(e) => setProjectForm((prev) => ({ ...prev, role: e.target.value }))}
+                    placeholder="Ana Yüklenici"
+                    className="w-full px-4 py-3 rounded-none bg-slate-950 border border-slate-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500 transition-colors" />
+                </div>
+              </div>
+
+              {/* Kapak Görseli */}
               <div className="space-y-1.5">
-                <label className="text-slate-700 dark:text-slate-300 font-bold block">Kapak Görseli URL *</label>
+                <label className="text-slate-300 font-bold block">Kapak Görseli *</label>
                 <div className="flex gap-2">
-                  <input
-                    type="text"
-                    required
-                    value={projectForm.cover_image}
+                  <input type="text" required value={projectForm.cover_image}
                     onChange={(e) => setProjectForm((prev) => ({ ...prev, cover_image: e.target.value }))}
-                    placeholder="https://..."
-                    className="flex-1 px-4 py-3 rounded-none bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-amber-500 transition-colors"
-                  />
-                  <label className="px-4 py-2.5 rounded-none bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs flex items-center gap-2 cursor-pointer shrink-0">
-                    <Upload className="w-4 h-4" />
+                    placeholder="https://... ya da yükle"
+                    className="flex-1 px-4 py-3 rounded-none bg-slate-950 border border-slate-700 text-slate-100 font-mono placeholder-slate-500 focus:outline-none focus:border-amber-500 transition-colors" />
+                  <label className="px-4 py-2.5 rounded-none bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold flex items-center gap-2 cursor-pointer shrink-0">
+                    {isUploading ? <span className="animate-spin">↻</span> : <Upload className="w-4 h-4" />}
                     <span>Yükle</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) =>
-                        handleFileUpload(e, (url) => setProjectForm((prev) => ({ ...prev, cover_image: url })))
-                      }
-                    />
+                    <input type="file" accept="image/*" className="hidden"
+                      onChange={(e) => handleFileUpload(e, (url) => setProjectForm((prev) => ({ ...prev, cover_image: url })))} />
                   </label>
                 </div>
+                {projectForm.cover_image && (
+                  <img src={projectForm.cover_image} alt="kapak önizleme" className="mt-2 h-24 w-auto object-cover rounded border border-slate-700" />
+                )}
               </div>
 
+              {/* Galeri Görselleri */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-slate-300 font-bold block">Galeri Görselleri</label>
+                  <label className="px-3 py-1.5 rounded-none bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold flex items-center gap-1.5 cursor-pointer text-[11px]">
+                    <Upload className="w-3 h-3" />
+                    <span>Görsel Ekle</span>
+                    <input type="file" accept="image/*" multiple className="hidden"
+                      onChange={async (e) => {
+                        const files = Array.from(e.target.files || []);
+                        for (const file of files) {
+                          await handleFileUpload({ target: { files: [file] } } as any,
+                            (url) => setProjectForm((prev) => ({ ...prev, gallery: [...prev.gallery, url] })));
+                        }
+                        e.target.value = '';
+                      }} />
+                  </label>
+                </div>
+                {projectForm.gallery.length > 0 ? (
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                    {projectForm.gallery.map((url, idx) => (
+                      <div key={idx} className="relative group aspect-video bg-slate-800 rounded overflow-hidden">
+                        <img src={url} alt={`galeri-${idx}`} className="w-full h-full object-cover" />
+                        <button type="button"
+                          onClick={() => setProjectForm((prev) => ({ ...prev, gallery: prev.gallery.filter((_, i) => i !== idx) }))}
+                          className="absolute top-1 right-1 w-5 h-5 bg-red-600 hover:bg-red-500 text-white rounded-full flex items-center justify-center text-[10px] font-bold opacity-0 group-hover:opacity-100 transition-opacity">
+                          ✕
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-slate-500 text-[11px] py-3 text-center border border-dashed border-slate-700 rounded">
+                    Henüz galeri görseli eklenmedi
+                  </p>
+                )}
+              </div>
+
+              {/* Kısa Açıklama */}
               <div className="space-y-1.5">
-                <label className="text-slate-700 dark:text-slate-300 font-bold block">Proje Açıklaması</label>
-                <textarea
-                  rows={4}
-                  value={projectForm.description}
+                <label className="text-slate-300 font-bold block">Kısa Açıklama (Kart & Hero)</label>
+                <textarea rows={3} value={projectForm.description}
                   onChange={(e) => setProjectForm((prev) => ({ ...prev, description: e.target.value }))}
-                  className="w-full px-4 py-3 rounded-none bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-amber-500 transition-colors"
-                />
+                  placeholder="Kısa tanıtım cümlesi..."
+                  className="w-full px-4 py-3 rounded-none bg-slate-950 border border-slate-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500 transition-colors" />
               </div>
 
-              <div className="flex justify-end gap-3 pt-4">
-                <button
-                  type="button"
-                  onClick={() => setIsAddProjectModalOpen(false)}
-                  className="px-6 py-3 rounded-none border border-slate-700 text-slate-300 font-bold cursor-pointer"
-                >
+              {/* Uzun Açıklama */}
+              <div className="space-y-1.5">
+                <label className="text-slate-300 font-bold block">Detay Açıklama (Proje Sayfası)</label>
+                <textarea rows={5} value={projectForm.long_description}
+                  onChange={(e) => setProjectForm((prev) => ({ ...prev, long_description: e.target.value }))}
+                  placeholder="Projenin kapsamlı açıklaması, kullanılan malzemeler, teknik detaylar..."
+                  className="w-full px-4 py-3 rounded-none bg-slate-950 border border-slate-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500 transition-colors" />
+              </div>
+
+              <div className="flex justify-end gap-3 pt-4 border-t border-slate-800">
+                <button type="button" onClick={() => setIsAddProjectModalOpen(false)}
+                  className="px-6 py-3 rounded-none border border-slate-700 text-slate-300 font-bold cursor-pointer hover:border-slate-500 transition-colors">
                   İptal
                 </button>
-                <button
-                  type="submit"
-                  className="px-6 py-3 rounded-none bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold cursor-pointer"
-                >
+                <button type="submit"
+                  className="px-6 py-3 rounded-none bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold cursor-pointer transition-colors">
                   {editingProjectId ? 'GÜNCELLE' : 'KAYDET'}
                 </button>
               </div>
@@ -1000,65 +1105,103 @@ export default function AdminPage() {
             </div>
 
             <form onSubmit={handleBeforeAfterSubmit} className="space-y-4 text-xs">
+
+              {/* Başlık + Alt Başlık */}
               <div className="space-y-1.5">
-                <label className="text-slate-700 dark:text-slate-300 font-bold block">Başlık *</label>
-                <input
-                  type="text"
-                  required
-                  value={beforeAfterForm.title}
+                <label className="text-slate-300 font-bold block">Başlık *</label>
+                <input type="text" required value={beforeAfterForm.title}
                   onChange={(e) => setBeforeAfterForm((prev) => ({ ...prev, title: e.target.value }))}
                   placeholder="Kentsel Dönüşüm Projesi"
-                  className="w-full px-4 py-3 rounded-none bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-amber-500 transition-colors"
-                />
+                  className="w-full px-4 py-3 rounded-none bg-slate-950 border border-slate-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500 transition-colors" />
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-slate-700 dark:text-slate-300 font-bold block">Alt Başlık / Dönüşüm Detayı</label>
-                <input
-                  type="text"
-                  value={beforeAfterForm.subtitle}
+                <label className="text-slate-300 font-bold block">Alt Başlık / Dönüşüm Detayı</label>
+                <input type="text" value={beforeAfterForm.subtitle}
                   onChange={(e) => setBeforeAfterForm((prev) => ({ ...prev, subtitle: e.target.value }))}
                   placeholder="Eski Yapı → Sismik İzolatörlü Şahinlife Binası"
-                  className="w-full px-4 py-3 rounded-none bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-amber-500 transition-colors"
-                />
+                  className="w-full px-4 py-3 rounded-none bg-slate-950 border border-slate-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500 transition-colors" />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-slate-700 dark:text-slate-300 font-bold block">Önceki Hali Görsel URL *</label>
-                  <input
-                    type="text"
-                    required
-                    value={beforeAfterForm.beforeImage}
-                    onChange={(e) => setBeforeAfterForm((prev) => ({ ...prev, beforeImage: e.target.value }))}
-                    className="w-full px-4 py-3 rounded-none bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-amber-500 transition-colors"
-                  />
+                  <label className="text-slate-300 font-bold block">Lokasyon</label>
+                  <input type="text" value={beforeAfterForm.location}
+                    onChange={(e) => setBeforeAfterForm((prev) => ({ ...prev, location: e.target.value }))}
+                    placeholder="Kadıköy, İstanbul"
+                    className="w-full px-4 py-3 rounded-none bg-slate-950 border border-slate-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500 transition-colors" />
                 </div>
-
                 <div className="space-y-1.5">
-                  <label className="text-slate-700 dark:text-slate-300 font-bold block">Sonraki Hali Görsel URL *</label>
-                  <input
-                    type="text"
-                    required
-                    value={beforeAfterForm.afterImage}
-                    onChange={(e) => setBeforeAfterForm((prev) => ({ ...prev, afterImage: e.target.value }))}
-                    className="w-full px-4 py-3 rounded-none bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-amber-500 transition-colors"
-                  />
+                  <label className="text-slate-300 font-bold block">Rozet / Özellik</label>
+                  <input type="text" value={beforeAfterForm.badge}
+                    onChange={(e) => setBeforeAfterForm((prev) => ({ ...prev, badge: e.target.value }))}
+                    placeholder="Deprem Dayanımlı C50 Beton"
+                    className="w-full px-4 py-3 rounded-none bg-slate-950 border border-slate-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500 transition-colors" />
                 </div>
               </div>
 
-              <div className="flex justify-end gap-3 pt-4">
-                <button
-                  type="button"
-                  onClick={() => setIsAddBeforeAfterModalOpen(false)}
-                  className="px-6 py-3 rounded-none border border-slate-700 text-slate-300 font-bold cursor-pointer"
-                >
+              {/* ÖNCE Görseli */}
+              <div className="space-y-1.5">
+                <label className="text-slate-300 font-bold block">ÖNCE Görseli *</label>
+                <div className="flex gap-2">
+                  <input type="text" required value={beforeAfterForm.beforeImage}
+                    onChange={(e) => setBeforeAfterForm((prev) => ({ ...prev, beforeImage: e.target.value }))}
+                    placeholder="https://... ya da yükle"
+                    className="flex-1 px-4 py-3 rounded-none bg-slate-950 border border-slate-700 text-slate-100 font-mono placeholder-slate-500 focus:outline-none focus:border-amber-500 transition-colors" />
+                  <label className="px-4 py-2.5 rounded-none bg-slate-700 hover:bg-slate-600 text-slate-100 font-extrabold flex items-center gap-2 cursor-pointer shrink-0 border border-slate-600">
+                    {isUploading ? <span className="animate-spin">↻</span> : <Upload className="w-4 h-4" />}
+                    <span>Yükle</span>
+                    <input type="file" accept="image/*" className="hidden"
+                      onChange={(e) => handleFileUpload(e, (url) => setBeforeAfterForm((prev) => ({ ...prev, beforeImage: url })))} />
+                  </label>
+                </div>
+                {beforeAfterForm.beforeImage && (
+                  <div className="relative mt-2">
+                    <span className="absolute top-2 left-2 bg-slate-950/80 text-slate-300 text-[10px] font-bold px-2 py-0.5 rounded">ÖNCE</span>
+                    <img src={beforeAfterForm.beforeImage} alt="önce önizleme" className="h-32 w-full object-cover rounded border border-slate-700" />
+                  </div>
+                )}
+              </div>
+
+              {/* SONRA Görseli */}
+              <div className="space-y-1.5">
+                <label className="text-slate-300 font-bold block">SONRA Görseli *</label>
+                <div className="flex gap-2">
+                  <input type="text" required value={beforeAfterForm.afterImage}
+                    onChange={(e) => setBeforeAfterForm((prev) => ({
+                      ...prev,
+                      afterImage: e.target.value,
+                      thumbnail: e.target.value, // thumbnail = afterImage otomatik
+                    }))}
+                    placeholder="https://... ya da yükle"
+                    className="flex-1 px-4 py-3 rounded-none bg-slate-950 border border-slate-700 text-slate-100 font-mono placeholder-slate-500 focus:outline-none focus:border-amber-500 transition-colors" />
+                  <label className="px-4 py-2.5 rounded-none bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold flex items-center gap-2 cursor-pointer shrink-0">
+                    {isUploading ? <span className="animate-spin">↻</span> : <Upload className="w-4 h-4" />}
+                    <span>Yükle</span>
+                    <input type="file" accept="image/*" className="hidden"
+                      onChange={(e) => handleFileUpload(e, (url) => setBeforeAfterForm((prev) => ({
+                        ...prev,
+                        afterImage: url,
+                        thumbnail: url, // thumbnail = afterImage otomatik
+                      })))} />
+                  </label>
+                </div>
+                {beforeAfterForm.afterImage && (
+                  <div className="relative mt-2">
+                    <span className="absolute top-2 left-2 bg-amber-500/90 text-slate-950 text-[10px] font-bold px-2 py-0.5 rounded">SONRA</span>
+                    <img src={beforeAfterForm.afterImage} alt="sonra önizleme" className="h-32 w-full object-cover rounded border border-amber-500/40" />
+                  </div>
+                )}
+                <p className="text-slate-500 text-[11px]">💡 Küçük resim (thumbnail) otomatik olarak SONRA görselinden alınır.</p>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-4 border-t border-slate-800">
+                <button type="button" onClick={() => setIsAddBeforeAfterModalOpen(false)}
+                  className="px-6 py-3 rounded-none border border-slate-700 text-slate-300 font-bold cursor-pointer hover:border-slate-500 transition-colors">
                   İptal
                 </button>
-                <button
-                  type="submit"
-                  className="px-6 py-3 rounded-none bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold cursor-pointer"
-                >
+                <button type="submit"
+                  className="px-6 py-3 rounded-none bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold cursor-pointer transition-colors">
                   {editingBeforeAfterId ? 'GÜNCELLE' : 'KAYDET'}
                 </button>
               </div>

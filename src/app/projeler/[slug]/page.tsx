@@ -118,15 +118,16 @@ export default function ProjectDetailPage() {
                 </span>
               </div>
 
-              <div className="flex flex-col gap-1">
-                <span className="text-xs font-bold tracking-wider uppercase text-slate-400">
-                  TOPLAM ALAN
-                </span>
-                <span className="text-base sm:text-xl font-light text-white">
-                  {project.area}
-                </span>
-              </div>
-
+              {project.area && (
+                <div className="flex flex-col gap-1">
+                  <span className="text-xs font-bold tracking-wider uppercase text-slate-400">
+                    TOPLAM ALAN
+                  </span>
+                  <span className="text-base sm:text-xl font-light text-white">
+                    {project.area}
+                  </span>
+                </div>
+              )}
               <div className="flex flex-col gap-1">
                 <span className="text-xs font-bold tracking-wider uppercase text-slate-400">
                   DURUM
@@ -136,42 +137,46 @@ export default function ProjectDetailPage() {
                 </span>
               </div>
 
-              <div className="flex flex-col gap-1">
-                <span className="text-xs font-bold tracking-wider uppercase text-slate-400">
-                  İŞ KAPSAMI
-                </span>
-                <span className="text-base sm:text-xl font-light text-white">
-                  Proje Uygulama & Taahhüt
-                </span>
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <span className="text-xs font-bold tracking-wider uppercase text-slate-400">
-                  İŞVEREN
-                </span>
-                <span className="text-base sm:text-xl font-light text-white">
-                  {project.client || 'Şahinlife Gayrimenkul'}
-                </span>
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <span className="text-xs font-bold tracking-wider uppercase text-slate-400">
-                  FİRMA ROLÜ
-                </span>
-                <span className="text-base sm:text-xl font-light text-white">
-                  Ana Yüklenici
-                </span>
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <span className="text-xs font-bold tracking-wider uppercase text-slate-400">
-                  MİMARİ OFİS
-                </span>
-                <span className="text-base sm:text-xl font-light text-white">
-                  {project.architect || 'Şahinlife Mimarlık'}
-                </span>
-              </div>
-
+              {project.scope && (
+                <div className="flex flex-col gap-1">
+                  <span className="text-xs font-bold tracking-wider uppercase text-slate-400">
+                    İŞ KAPSAMI
+                  </span>
+                  <span className="text-base sm:text-xl font-light text-white">
+                    {project.scope}
+                  </span>
+                </div>
+              )}
+              {project.client && (
+                <div className="flex flex-col gap-1">
+                  <span className="text-xs font-bold tracking-wider uppercase text-slate-400">
+                    İŞVEREN
+                  </span>
+                  <span className="text-base sm:text-xl font-light text-white">
+                    {project.client}
+                  </span>
+                </div>
+              )}
+              {project.role && (
+                <div className="flex flex-col gap-1">
+                  <span className="text-xs font-bold tracking-wider uppercase text-slate-400">
+                    FİRMA ROLÜ
+                  </span>
+                  <span className="text-base sm:text-xl font-light text-white">
+                    {project.role}
+                  </span>
+                </div>
+              )}
+              {project.architect && (
+                <div className="flex flex-col gap-1">
+                  <span className="text-xs font-bold tracking-wider uppercase text-slate-400">
+                    MİMARİ OFİS
+                  </span>
+                  <span className="text-base sm:text-xl font-light text-white">
+                    {project.architect}
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="pt-6 border-t border-slate-900">

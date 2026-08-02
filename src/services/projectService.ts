@@ -152,33 +152,35 @@ export async function getProjects(category: ProjectCategory = 'Tümü'): Promise
   return projects.filter((p) => p.category === category);
 }
 
-export async function addProject(project: Omit<Project, 'id' | 'created_at'>): Promise<Project> {
+export async function addProject(project: Omit<Project, 'id' | 'created_at'>): Promise<{ success: boolean; error?: string }> {
+  // Supabase generates id (UUID) and created_at automatically
+  const payload = { ...project };
+
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase.from('projects').insert([payload]).select().single();
+    if (error) {
+      console.error('Supabase insert project error:', error);
+      return { success: false, error: `${error.message}${error.hint ? ' | İpucu: ' + error.hint : ''}${error.details ? ' | Detay: ' + error.details : ''}` };
+    }
+    if (data) {
+      return { success: true };
+    }
+  }
+
+  // Fallback: Supabase not configured — save to localStorage
   const newProject: Project = {
     ...project,
     id: Date.now().toString(),
     created_at: new Date().toISOString(),
   };
-
-  if (isSupabaseConfigured && supabase) {
-    try {
-      const { data, error } = await supabase.from('projects').insert([newProject]).select().single();
-      if (!error && data) {
-        return data as Project;
-      }
-    } catch (err) {
-      console.warn('Supabase insert error, saving to local storage:', err);
-    }
-  }
-
   if (typeof window !== 'undefined') {
     const saved = localStorage.getItem('sahinlife_custom_projects');
     const existing = saved ? JSON.parse(saved) : [];
-    const updated = [newProject, ...existing];
-    localStorage.setItem('sahinlife_custom_projects', JSON.stringify(updated));
+    localStorage.setItem('sahinlife_custom_projects', JSON.stringify([newProject, ...existing]));
   }
-
-  return newProject;
+  return { success: true };
 }
+
 
 export async function updateProject(id: string, project: Partial<Project>): Promise<boolean> {
   if (isSupabaseConfigured && supabase) {
@@ -233,8 +235,14 @@ export async function getBeforeAfterItems(): Promise<BeforeAfterItem[]> {
   if (isSupabaseConfigured && supabase) {
     try {
       const { data, error } = await supabase.from('before_after_items').select('*').order('created_at', { ascending: false });
-      if (!error && data && data.length > 0) {
-        return data as BeforeAfterItem[];
+      if (!error && data) {
+        // Eğer veritabanından başarılı yanıt geldiyse (0 kayıt olsa bile) bunu dön, 
+        // böylece mock (sahte) dataya düşmesin.
+        return data.map((d: any) => ({
+          ...d,
+          beforeImage: d.before_image || d.beforeImage,
+          afterImage: d.after_image || d.afterImage
+        })) as BeforeAfterItem[];
       }
     } catch (err) {
       console.warn('Supabase fetch before/after error:', err);
@@ -255,22 +263,37 @@ export async function getBeforeAfterItems(): Promise<BeforeAfterItem[]> {
 }
 
 export async function addBeforeAfterItem(item: Omit<BeforeAfterItem, 'id'>): Promise<BeforeAfterItem> {
-  const newItem: BeforeAfterItem = {
-    ...item,
-    id: Date.now().toString(),
+  // Map to DB columns
+  const payload = {
+    title: item.title,
+    subtitle: item.subtitle,
+    location: item.location,
+    badge: item.badge,
+    thumbnail: item.thumbnail,
+    before_image: item.beforeImage,
+    after_image: item.afterImage,
   };
 
   if (isSupabaseConfigured && supabase) {
     try {
-      const { data, error } = await supabase.from('before_after_items').insert([newItem]).select().single();
+      const { data, error } = await supabase.from('before_after_items').insert([payload]).select().single();
+      if (error) {
+        console.error('Supabase insert before/after error:', error.message, error.details, error.hint);
+      }
       if (!error && data) {
-        return data as BeforeAfterItem;
+        return {
+          ...data,
+          beforeImage: data.before_image,
+          afterImage: data.after_image
+        } as BeforeAfterItem;
       }
     } catch (err) {
-      console.warn('Supabase insert before/after error:', err);
+      console.error('Supabase insert before/after exception:', err);
     }
   }
 
+  // Fallback: save to localStorage
+  const newItem: BeforeAfterItem = { ...item, id: Date.now().toString() };
   if (typeof window !== 'undefined') {
     const current = await getBeforeAfterItems();
     const updated = [newItem, ...current];
@@ -283,7 +306,16 @@ export async function addBeforeAfterItem(item: Omit<BeforeAfterItem, 'id'>): Pro
 export async function updateBeforeAfterItem(id: string, item: Partial<BeforeAfterItem>): Promise<boolean> {
   if (isSupabaseConfigured && supabase) {
     try {
-      await supabase.from('before_after_items').update(item).eq('id', id);
+      const payload: any = { ...item };
+      if (payload.beforeImage !== undefined) {
+        payload.before_image = payload.beforeImage;
+        delete payload.beforeImage;
+      }
+      if (payload.afterImage !== undefined) {
+        payload.after_image = payload.afterImage;
+        delete payload.afterImage;
+      }
+      await supabase.from('before_after_items').update(payload).eq('id', id);
     } catch (err) {
       console.warn('Supabase update before/after error:', err);
     }
@@ -344,22 +376,25 @@ export async function getHeroSlides(): Promise<HeroSlide[]> {
 }
 
 export async function addHeroSlide(slide: Omit<HeroSlide, 'id'>): Promise<HeroSlide> {
-  const newSlide: HeroSlide = {
-    ...slide,
-    id: Date.now().toString(),
-  };
+  // Supabase generates id automatically
+  const payload = { ...slide };
 
   if (isSupabaseConfigured && supabase) {
     try {
-      const { data, error } = await supabase.from('hero_slides').insert([newSlide]).select().single();
+      const { data, error } = await supabase.from('hero_slides').insert([payload]).select().single();
+      if (error) {
+        console.error('Supabase insert hero slide error:', error.message, error.details, error.hint);
+      }
       if (!error && data) {
         return data as HeroSlide;
       }
     } catch (err) {
-      console.warn('Supabase insert hero slide error:', err);
+      console.error('Supabase insert hero slide exception:', err);
     }
   }
 
+  // Fallback: save to localStorage
+  const newSlide: HeroSlide = { ...slide, id: Date.now().toString() };
   if (typeof window !== 'undefined') {
     const current = await getHeroSlides();
     const updated = [...current, newSlide];

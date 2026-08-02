@@ -4,28 +4,19 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronRight, ArrowLeft, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
-import { HeroSlide } from '../../types/project';
-import { getHeroSlides } from '../../services/projectService';
+import { useHeroSlides } from '../../hooks/useProjects';
 
 export default function HeroSlider() {
-  const [slides, setSlides] = useState<HeroSlide[]>([]);
   const [currentSlide, setCurrentSlide] = useState(0);
+  const { data: slides = [], isLoading } = useHeroSlides();
 
   useEffect(() => {
-    async function loadData() {
-      const data = await getHeroSlides();
-      setSlides(data);
-    }
-    loadData();
-  }, []);
-
-  useEffect(() => {
-    if (slides.length === 0) return;
+    if (slides.length === 0 || isLoading) return;
     const timer = setInterval(() => {
       setCurrentSlide((prev) => (prev + 1) % slides.length);
     }, 6500);
     return () => clearInterval(timer);
-  }, [slides]);
+  }, [slides, isLoading]);
 
   const handleNext = () => {
     if (slides.length === 0) return;
@@ -38,6 +29,14 @@ export default function HeroSlider() {
   };
 
   const slide = slides[currentSlide] || slides[0];
+
+  if (isLoading) {
+    return (
+      <section className="relative w-full h-screen min-h-[650px] max-h-[1080px] bg-slate-950 overflow-hidden">
+        <div className="absolute inset-0 bg-slate-900 animate-pulse" />
+      </section>
+    );
+  }
 
   if (!slide) return null;
 

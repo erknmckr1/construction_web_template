@@ -3,23 +3,14 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MoveHorizontal } from 'lucide-react';
-import { BeforeAfterItem } from '../../types/project';
-import { getBeforeAfterItems } from '../../services/projectService';
+import { useBeforeAfterItems } from '../../hooks/useProjects';
 
 export default function BeforeAfterSection() {
-  const [projects, setProjects] = useState<BeforeAfterItem[]>([]);
   const [selectedProject, setSelectedProject] = useState(0);
   const [sliderPosition, setSliderPosition] = useState(50);
   const [isDragging, setIsDragging] = useState(false);
+  const { data: projects = [], isLoading } = useBeforeAfterItems();
   const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    async function loadData() {
-      const data = await getBeforeAfterItems();
-      setProjects(data);
-    }
-    loadData();
-  }, []);
 
   const project = projects[selectedProject] || projects[0];
 
@@ -41,6 +32,16 @@ export default function BeforeAfterSection() {
     if (!isDragging && e.buttons !== 1) return;
     handleMove(e.clientX);
   };
+
+  if (isLoading) {
+    return (
+      <section className="py-16 md:py-24 bg-slate-950 border-b border-slate-900 overflow-hidden">
+        <div className="max-w-7xl mx-auto px-6 lg:px-12">
+          <div className="w-full h-[500px] sm:h-[600px] lg:h-[700px] bg-slate-900 animate-pulse border border-slate-800" />
+        </div>
+      </section>
+    );
+  }
 
   if (!project) return null;
 

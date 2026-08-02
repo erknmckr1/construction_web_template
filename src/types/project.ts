@@ -18,6 +18,8 @@ export interface Project {
   featured: boolean;
   client?: string;
   architect?: string;
+  scope?: string;   // İş Kapsamı
+  role?: string;    // Firma Rolü
   created_at?: string;
 }
 

@@ -7,18 +7,20 @@ CREATE TABLE IF NOT EXISTS public.projects (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   title VARCHAR(255) NOT NULL,
   slug VARCHAR(255) UNIQUE NOT NULL,
-  category VARCHAR(100) NOT NULL, -- 'Konut', 'Ticari', 'İç Mimari & Taahhüt', 'Kentsel Dönüşüm'
+  category VARCHAR(100) NOT NULL,
   location VARCHAR(200) NOT NULL,
   year VARCHAR(10) NOT NULL,
-  area VARCHAR(100) NOT NULL,
+  area VARCHAR(100) NOT NULL DEFAULT '',
   status VARCHAR(50) DEFAULT 'Tamamlandı' CHECK (status IN ('Tamamlandı', 'Devam Ediyor', 'Planlanan')),
-  description TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
   long_description TEXT,
   cover_image TEXT NOT NULL,
   gallery TEXT[] DEFAULT '{}',
   featured BOOLEAN DEFAULT false,
   client VARCHAR(200),
   architect VARCHAR(200),
+  scope VARCHAR(200),
+  role VARCHAR(200),
   created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
@@ -67,6 +69,7 @@ ALTER TABLE public.hero_slides ENABLE ROW LEVEL SECURITY;
 -- Projects Policies
 CREATE POLICY "Projects public read" ON public.projects FOR SELECT USING (true);
 CREATE POLICY "Projects public insert" ON public.projects FOR INSERT WITH CHECK (true);
+CREATE POLICY "Projects public update" ON public.projects FOR UPDATE USING (true) WITH CHECK (true);
 CREATE POLICY "Projects public delete" ON public.projects FOR DELETE USING (true);
 
 -- Contact Requests Policies
@@ -75,12 +78,15 @@ CREATE POLICY "Contact public insert" ON public.contact_requests FOR INSERT WITH
 -- Before After Policies
 CREATE POLICY "BeforeAfter public read" ON public.before_after_items FOR SELECT USING (true);
 CREATE POLICY "BeforeAfter public insert" ON public.before_after_items FOR INSERT WITH CHECK (true);
+CREATE POLICY "BeforeAfter public update" ON public.before_after_items FOR UPDATE USING (true) WITH CHECK (true);
 CREATE POLICY "BeforeAfter public delete" ON public.before_after_items FOR DELETE USING (true);
 
 -- Hero Slides Policies
 CREATE POLICY "HeroSlides public read" ON public.hero_slides FOR SELECT USING (true);
 CREATE POLICY "HeroSlides public insert" ON public.hero_slides FOR INSERT WITH CHECK (true);
+CREATE POLICY "HeroSlides public update" ON public.hero_slides FOR UPDATE USING (true) WITH CHECK (true);
 CREATE POLICY "HeroSlides public delete" ON public.hero_slides FOR DELETE USING (true);
+
 
 -- 6. SUPABASE STORAGE BUCKET KURULUMU ('project-images')
 INSERT INTO storage.buckets (id, name, public)

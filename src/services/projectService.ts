@@ -71,7 +71,7 @@ const DEFAULT_HERO_SLIDES: HeroSlide[] = [
     category: 'KONUT PROJELERİ',
     title: 'PRESTİJLİ REZİDANS VE LÜKS YAŞAM ALANLARI',
     description:
-      'Akıllı ev otomasyonuna ve geniş peyzaj alanlarına sahip 500+ aileye teslim ettiğimiz güvenli konutlar.',
+      'Akıllı ev otomasyonuna ve geniş peyzaj alanlarına sahip 50+ aileye teslim ettiğimiz güvenli konutlar.',
     image:
       'https://images.unsplash.com/photo-1613977257363-707ba9348227?auto=format&fit=crop&w=2000&q=80',
     link: '/hizmetler#konut-projeleri',
@@ -180,6 +180,34 @@ export async function addProject(project: Omit<Project, 'id' | 'created_at'>): P
   return newProject;
 }
 
+export async function updateProject(id: string, project: Partial<Project>): Promise<boolean> {
+  if (isSupabaseConfigured && supabase) {
+    try {
+      await supabase.from('projects').update(project).eq('id', id);
+    } catch (err) {
+      console.warn('Supabase update project error:', err);
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    const saved = localStorage.getItem('sahinlife_custom_projects');
+    if (saved) {
+      try {
+        const existing = JSON.parse(saved) as Project[];
+        const index = existing.findIndex((p) => p.id === id);
+        if (index !== -1) {
+          existing[index] = { ...existing[index], ...project };
+          localStorage.setItem('sahinlife_custom_projects', JSON.stringify(existing));
+          return true;
+        }
+      } catch (e) {
+        console.warn('Failed to parse local projects:', e);
+      }
+    }
+  }
+  return true;
+}
+
 export async function deleteProject(id: string): Promise<boolean> {
   if (isSupabaseConfigured && supabase) {
     try {
@@ -252,6 +280,26 @@ export async function addBeforeAfterItem(item: Omit<BeforeAfterItem, 'id'>): Pro
   return newItem;
 }
 
+export async function updateBeforeAfterItem(id: string, item: Partial<BeforeAfterItem>): Promise<boolean> {
+  if (isSupabaseConfigured && supabase) {
+    try {
+      await supabase.from('before_after_items').update(item).eq('id', id);
+    } catch (err) {
+      console.warn('Supabase update before/after error:', err);
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    const current = await getBeforeAfterItems();
+    const index = current.findIndex((i) => i.id === id);
+    if (index !== -1) {
+      current[index] = { ...current[index], ...item };
+      localStorage.setItem('sahinlife_before_after', JSON.stringify(current));
+    }
+  }
+  return true;
+}
+
 export async function deleteBeforeAfterItem(id: string): Promise<boolean> {
   if (isSupabaseConfigured && supabase) {
     try {
@@ -319,6 +367,26 @@ export async function addHeroSlide(slide: Omit<HeroSlide, 'id'>): Promise<HeroSl
   }
 
   return newSlide;
+}
+
+export async function updateHeroSlide(id: string, slide: Partial<HeroSlide>): Promise<boolean> {
+  if (isSupabaseConfigured && supabase) {
+    try {
+      await supabase.from('hero_slides').update(slide).eq('id', id);
+    } catch (err) {
+      console.warn('Supabase update hero slide error:', err);
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    const current = await getHeroSlides();
+    const index = current.findIndex((s) => s.id === id);
+    if (index !== -1) {
+      current[index] = { ...current[index], ...slide };
+      localStorage.setItem('sahinlife_hero_slides', JSON.stringify(current));
+    }
+  }
+  return true;
 }
 
 export async function deleteHeroSlide(id: string): Promise<boolean> {

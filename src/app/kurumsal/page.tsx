@@ -48,7 +48,7 @@ export default function CorporatePage() {
                   <Award className="w-5 h-5" />
                 </div>
                 <div>
-                  <span className="font-bold block text-slate-100">500+ Mutlu Aile</span>
+                  <span className="font-bold block text-slate-100">50+ Mutlu Aile</span>
                   <span className="text-slate-400">Güvenli Yaşam Alanı</span>
                 </div>
               </div>
@@ -66,7 +66,7 @@ export default function CorporatePage() {
             </div>
 
             <div className="absolute -bottom-6 -left-6 bg-slate-900 p-6 rounded-none border border-slate-800 max-w-xs shadow-2xl hidden sm:block">
-              <div className="text-2xl font-extrabold text-amber-400">500+ Daire</div>
+              <div className="text-2xl font-extrabold text-amber-400">50+ Daire</div>
               <div className="text-xs text-slate-300 mt-1">Teslim Edilen Güvenli Yuva</div>
             </div>
           </div>
@@ -74,7 +74,7 @@ export default function CorporatePage() {
         </div>
       </div>
 
-      {/* Vision & Mission Cards with Sharp Architectural Corners (rounded-none) */}
+      {/* Vision & Mission Cards */}
       <div className="bg-slate-900/60 border-y border-slate-900 py-16">
         <div className="max-w-7xl mx-auto px-6 lg:px-12">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">

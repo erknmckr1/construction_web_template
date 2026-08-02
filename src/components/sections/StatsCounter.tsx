@@ -11,7 +11,7 @@ const STATS = [
   },
   {
     id: 2,
-    number: '+250.000',
+    number: '+50.000',
     unit: 'm²',
     label: 'TOPLAM İNŞAAT ALANI',
   },
@@ -23,7 +23,7 @@ const STATS = [
   },
   {
     id: 4,
-    number: '+300',
+    number: '+20',
     unit: '',
     label: 'TESLİM EDİLEN PRESTİJLİ KONUT',
   },

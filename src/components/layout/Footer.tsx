@@ -86,11 +86,11 @@ export default function Footer() {
 
           {/* Contact Details */}
           <div className="space-y-3">
-            <h4 className="text-slate-100 font-bold text-sm tracking-wider uppercase">İletişim</h4>
+            <h4 className="text-slate-100 font-bold text-sm tracking-wider uppercase">Genel Merkez</h4>
             <ul className="space-y-2.5 text-xs">
               <li className="flex items-start gap-2">
                 <MapPin className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-                <span>Nef12 - Maltepe, Eski Çırpıcı Yolu, 34010 Bahçelievler / İstanbul</span>
+                <span>Çobançeşme Mah. Sanayi Cad. No: 44 Nish Residence C Blok D:147 Bahçelievler / İstanbul</span>
               </li>
               <li className="flex items-center gap-2">
                 <Phone className="w-4 h-4 text-amber-500 shrink-0" />

@@ -1,0 +1,32 @@
+# Şahinlife İnşaat A.Ş. - AI & LLM Index File
+
+> Şahinlife İnşaat; İstanbul merkezli kentsel dönüşüm, kat karşılığı inşaat, restorasyon, tadilat ve lüks konut projeleri üreten mühendislik ve mimarlık firmasıdır.
+
+## 🏛️ Şirket Bilgileri
+- **Firma Adı**: Şahinlife İnşaat A.Ş.
+- **Firma Yetkilisi**: Emre Şahin
+- **Web Sitesi**: https://www.sahinlifeinsaat.com
+- **E-Posta**: info@sahinlifeinsaat.com
+- **Genel Merkez Telefonu**: +90 555 090 78 60
+- **WhatsApp Destek**: https://wa.me/905550907860
+
+## 📍 Ofis Konumları
+1. **Genel Merkez (Nish Residence)**:
+   Çobançeşme Mahallesi, Sanayi Caddesi No: 44, Nish Residence, C Blok - D:147, Bahçelievler / İstanbul
+2. **Yenibosna Şube Ofisi**:
+   Yenibosna Zafer Mahallesi, Bahriye Sokak No: 20, Bahçelievler / İstanbul
+   - Şube Yetkilisi (Emrullah Şahin): 0 (533) 544 89 60
+   - Şube Yetkilisi (Ahmet Can Şahin): +90 (552) 870 09 60
+
+## 🛠️ Ana Hizmetler
+- **Kentsel Dönüşüm**: Depreme dayanıklı, radye temel ve sismik izolatörlü binaların kat karşılığı yenilenmesi.
+- **Tadilat & Dekorasyon**: Konut, villa ve lüks gayrimenkullerin anahtar teslim iç mimari uygulamaları.
+- **Restorasyon**: Tarihi eser tescilli yapıların aslına uygun yenilenmesi ve korunması.
+- **Konut Projeleri**: Modern mimariye sahip lüks site ve residans taahhüt inşaatları.
+
+## 🔗 Önemli Sayfalar
+- [Hakkımızda](https://www.sahinlifeinsaat.com/kurumsal)
+- [Hizmetlerimiz](https://www.sahinlifeinsaat.com/hizmetler)
+- [Proje Portföyü](https://www.sahinlifeinsaat.com/projeler)
+- [Bize Ulaşın & Teklif Alın](https://www.sahinlifeinsaat.com/iletisim)
+- [Detaylı İndeks](https://www.sahinlifeinsaat.com/llms-full.txt)

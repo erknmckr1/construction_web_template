@@ -223,8 +223,18 @@ export default function ContactPage() {
                     <Phone className="w-4 h-4" />
                   </div>
                   <div>
-                    <span className="font-bold block text-slate-100 text-xs">Merkez Telefon</span>
-                    <a href="tel:+905550907860" className="text-slate-400 hover:text-amber-400 text-xs transition-colors font-mono">+90 555 090 78 60</a>
+                    <span className="font-bold block text-slate-100 text-xs mb-1.5">Merkez Telefonlar</span>
+                    <div className="flex flex-col gap-2">
+                      <a href="tel:+905550907860" className="text-slate-400 hover:text-amber-400 text-xs transition-colors font-mono flex items-center gap-2">
+                        +90 555 090 78 60
+                      </a>
+                      <a href="tel:+905550590460" className="text-slate-400 hover:text-amber-400 text-xs transition-colors font-mono flex items-center gap-2">
+                        +90 555 059 04 60
+                        <span className="text-slate-500 font-sans text-[10px] uppercase tracking-wider bg-slate-900 px-1.5 py-0.5 rounded-sm border border-slate-800">
+                          (Çağla Hanım)
+                        </span>
+                      </a>
+                    </div>
                   </div>
                 </div>
 

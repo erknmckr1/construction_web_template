@@ -38,12 +38,6 @@ const PARTNERS: Partner[] = [
     sub: 'MONTAJ & MODERNİZASYON',
     badge: 'U',
   },
-  {
-    id: 'bornewa',
-    name: 'BORNEWA',
-    sub: 'GAYRİMENKUL & MİMARİ',
-    badge: 'B',
-  },
 ];
 
 export default function ClientMarquee() {

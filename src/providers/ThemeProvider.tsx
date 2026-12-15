@@ -16,13 +16,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    const savedTheme = localStorage.getItem('theme') as Theme | null;
-    if (savedTheme) {
-      setTheme(savedTheme);
-    } else {
-      setTheme('light');
-    }
-    setMounted(true);
+    const timer = window.setTimeout(() => {
+      const savedTheme = localStorage.getItem('theme') as Theme | null;
+      setTheme(savedTheme || 'light');
+      setMounted(true);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {

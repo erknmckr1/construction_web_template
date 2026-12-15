@@ -9,10 +9,19 @@ export default function BeforeAfterSection() {
   const [selectedProject, setSelectedProject] = useState(0);
   const [sliderPosition, setSliderPosition] = useState(50);
   const [isDragging, setIsDragging] = useState(false);
+  const [containerWidth, setContainerWidth] = useState(0);
   const { data: projects = [], isLoading } = useBeforeAfterItems();
   const containerRef = useRef<HTMLDivElement>(null);
 
   const project = projects[selectedProject] || projects[0];
+
+  useEffect(() => {
+    const element = containerRef.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => setContainerWidth(entry.contentRect.width));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
   const handleMove = useCallback((clientX: number) => {
     if (!containerRef.current) return;
@@ -113,7 +122,7 @@ export default function BeforeAfterSection() {
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.5 }}
                   className="absolute inset-0 w-full h-full object-cover max-w-none"
-                  style={{ width: containerRef.current ? `${containerRef.current.clientWidth}px` : '100%' }}
+                  style={{ width: containerWidth ? `${containerWidth}px` : '100%' }}
                 />
               </AnimatePresence>
             </div>

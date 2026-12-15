@@ -35,7 +35,7 @@ export default function WhatsAppButton({
                 <span className="text-xs font-bold text-emerald-400">Şahinlife Canlı Destek</span>
               </div>
               <p className="text-xs text-slate-300 leading-snug">
-                Merhaba! Projeleriniz veya teklif talepleriniz için WhatsApp'tan hemen mesaj gönderebilirsiniz.
+                Merhaba! Projeleriniz veya teklif talepleriniz için WhatsApp&apos;tan hemen mesaj gönderebilirsiniz.
               </p>
             </div>
             <button

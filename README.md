@@ -43,6 +43,36 @@ cp .env.example .env.local
 npm run dev
 ```
 
+## 🔐 Yönetici Yetkilendirmesi
+
+1. Supabase SQL Editor içinde `supabase/migrations/20261215_secure_admin.sql` dosyasını çalıştırın.
+2. Authentication > Users bölümünden yönetici kullanıcısını oluşturun.
+3. SQL Editor içinde e-posta adresini değiştirerek kullanıcıya yönetici rolü verin:
+
+```sql
+UPDATE auth.users
+SET raw_app_meta_data = COALESCE(raw_app_meta_data, '{}'::jsonb) || '{"role":"admin"}'::jsonb
+WHERE email = 'yonetici@firma.com';
+```
+
+Rol değişikliğinden sonra kullanıcı yeniden giriş yapmalıdır. `service_role` veya secret key istemci ortam değişkenlerine eklenmemelidir.
+
+İçerik yayın durumları, Hero sıralaması ve gelişmiş iletişim talebi alanları için SQL Editor'da ayrıca
+`supabase/migrations/20261215_admin_content_tools.sql` dosyasını çalıştırın.
+
+Yeni iletişim taleplerinde e-posta bildirimi almak isterseniz `.env.local` dosyasına bir Resend anahtarı ve hedef adres ekleyin:
+
+```env
+RESEND_API_KEY=re_...
+CONTACT_NOTIFICATION_EMAIL=iletisim@firma.com
+CONTACT_FROM_EMAIL=Web Sitesi <bildirim@firma.com>
+```
+
+`CONTACT_FROM_EMAIL` için Resend üzerinde doğrulanmış bir alan adı kullanılmalıdır.
+
+Proje SEO alanları ve otomatik işlem geçmişi için SQL Editor'da
+`supabase/migrations/20261215_seo_audit.sql` dosyasını da bir kez çalıştırın.
+
 ---
 
 ## 👨‍💻 Geliştirici

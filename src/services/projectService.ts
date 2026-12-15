@@ -1,6 +1,22 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase/client';
 import { MOCK_PROJECTS } from './mockData';
-import { Project, ProjectCategory, ContactFormData, BeforeAfterItem, HeroSlide } from '../types/project';
+import {
+  Project,
+  ProjectCategory,
+  ContactFormData,
+  ContactRequest,
+  ContactRequestStatus,
+  BeforeAfterItem,
+  HeroSlide,
+  AuditLog,
+} from '../types/project';
+
+type BeforeAfterRow = Omit<BeforeAfterItem, 'beforeImage' | 'afterImage'> & {
+  before_image?: string;
+  after_image?: string;
+  beforeImage?: string;
+  afterImage?: string;
+};
 
 const DEFAULT_BEFORE_AFTER: BeforeAfterItem[] = [
   {
@@ -82,13 +98,20 @@ const DEFAULT_HERO_SLIDES: HeroSlide[] = [
 export async function uploadImageToSupabase(file: File): Promise<{ success: boolean; url: string }> {
   if (isSupabaseConfigured && supabase) {
     try {
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${fileExt}`;
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+        throw new Error('Yalnızca JPG, PNG veya WebP görseller yüklenebilir.');
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        throw new Error('Görsel boyutu 10 MB sınırını aşamaz.');
+      }
+
+      const optimizedFile = await optimizeImageForUpload(file);
+      const fileName = `${Date.now()}_${Math.random().toString(36).substring(2, 8)}.webp`;
       const filePath = `uploads/${fileName}`;
 
       const { error: uploadError } = await supabase.storage
         .from('project-images')
-        .upload(filePath, file, { cacheControl: '3600', upsert: true });
+        .upload(filePath, optimizedFile, { cacheControl: '3600', upsert: true, contentType: 'image/webp' });
 
       if (uploadError) {
         throw uploadError;
@@ -111,17 +134,45 @@ export async function uploadImageToSupabase(file: File): Promise<{ success: bool
   return { success: true, url: mockUrl };
 }
 
-export async function getProjects(category: ProjectCategory = 'Tümü'): Promise<Project[]> {
+async function optimizeImageForUpload(file: File): Promise<File> {
+  const bitmap = await createImageBitmap(file);
+  const maxDimension = 2400;
+  const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Görsel işlenemedi.');
+  context.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close();
+
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.84));
+  if (!blob) throw new Error('WebP dönüşümü başarısız oldu.');
+  return new File([blob], `${file.name.replace(/\.[^.]+$/, '')}.webp`, { type: 'image/webp' });
+}
+
+export async function deleteImageFromSupabase(publicUrl: string): Promise<void> {
+  if (!isSupabaseConfigured || !supabase || !publicUrl.includes('/project-images/')) return;
+  const encodedPath = publicUrl.split('/project-images/')[1]?.split('?')[0];
+  if (!encodedPath) return;
+  const { error } = await supabase.storage.from('project-images').remove([decodeURIComponent(encodedPath)]);
+  if (error) throw error;
+}
+
+export async function getProjects(category: ProjectCategory = 'Tümü', includeUnpublished = false): Promise<Project[]> {
   let projects: Project[] = [];
 
   if (isSupabaseConfigured && supabase) {
     try {
       let query = supabase.from('projects').select('*').order('created_at', { ascending: false });
+      if (!includeUnpublished) query = query.eq('publication_status', 'published');
       if (category !== 'Tümü') {
         query = query.eq('category', category);
       }
       const { data, error } = await query;
-      if (!error && data && data.length > 0) {
+      if (!error && data) {
         return data as Project[];
       }
     } catch (err) {
@@ -136,7 +187,7 @@ export async function getProjects(category: ProjectCategory = 'Tümü'): Promise
       try {
         const customProjects = JSON.parse(saved) as Project[];
         projects = [...customProjects, ...MOCK_PROJECTS];
-      } catch (e) {
+      } catch {
         projects = MOCK_PROJECTS;
       }
     } else {
@@ -238,7 +289,7 @@ export async function getBeforeAfterItems(): Promise<BeforeAfterItem[]> {
       if (!error && data) {
         // Eğer veritabanından başarılı yanıt geldiyse (0 kayıt olsa bile) bunu dön, 
         // böylece mock (sahte) dataya düşmesin.
-        return data.map((d: any) => ({
+        return (data as BeforeAfterRow[]).map((d) => ({
           ...d,
           beforeImage: d.before_image || d.beforeImage,
           afterImage: d.after_image || d.afterImage
@@ -254,7 +305,7 @@ export async function getBeforeAfterItems(): Promise<BeforeAfterItem[]> {
     if (saved) {
       try {
         return JSON.parse(saved) as BeforeAfterItem[];
-      } catch (e) {
+      } catch {
         return DEFAULT_BEFORE_AFTER;
       }
     }
@@ -306,7 +357,7 @@ export async function addBeforeAfterItem(item: Omit<BeforeAfterItem, 'id'>): Pro
 export async function updateBeforeAfterItem(id: string, item: Partial<BeforeAfterItem>): Promise<boolean> {
   if (isSupabaseConfigured && supabase) {
     try {
-      const payload: any = { ...item };
+      const payload: Record<string, unknown> = { ...item };
       if (payload.beforeImage !== undefined) {
         payload.before_image = payload.beforeImage;
         delete payload.beforeImage;
@@ -350,11 +401,13 @@ export async function deleteBeforeAfterItem(id: string): Promise<boolean> {
 }
 
 // Hero Slider Functions
-export async function getHeroSlides(): Promise<HeroSlide[]> {
+export async function getHeroSlides(includeUnpublished = false): Promise<HeroSlide[]> {
   if (isSupabaseConfigured && supabase) {
     try {
-      const { data, error } = await supabase.from('hero_slides').select('*').order('created_at', { ascending: true });
-      if (!error && data && data.length > 0) {
+      let query = supabase.from('hero_slides').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: true });
+      if (!includeUnpublished) query = query.eq('publication_status', 'published');
+      const { data, error } = await query;
+      if (!error && data) {
         return data as HeroSlide[];
       }
     } catch (err) {
@@ -367,7 +420,7 @@ export async function getHeroSlides(): Promise<HeroSlide[]> {
     if (saved) {
       try {
         return JSON.parse(saved) as HeroSlide[];
-      } catch (e) {
+      } catch {
         return DEFAULT_HERO_SLIDES;
       }
     }
@@ -396,7 +449,7 @@ export async function addHeroSlide(slide: Omit<HeroSlide, 'id'>): Promise<HeroSl
   // Fallback: save to localStorage
   const newSlide: HeroSlide = { ...slide, id: Date.now().toString() };
   if (typeof window !== 'undefined') {
-    const current = await getHeroSlides();
+    const current = await getHeroSlides(true);
     const updated = [...current, newSlide];
     localStorage.setItem('sahinlife_hero_slides', JSON.stringify(updated));
   }
@@ -414,7 +467,7 @@ export async function updateHeroSlide(id: string, slide: Partial<HeroSlide>): Pr
   }
 
   if (typeof window !== 'undefined') {
-    const current = await getHeroSlides();
+    const current = await getHeroSlides(true);
     const index = current.findIndex((s) => s.id === id);
     if (index !== -1) {
       current[index] = { ...current[index], ...slide };
@@ -434,11 +487,22 @@ export async function deleteHeroSlide(id: string): Promise<boolean> {
   }
 
   if (typeof window !== 'undefined') {
-    const current = await getHeroSlides();
+    const current = await getHeroSlides(true);
     const updated = current.filter((item) => item.id !== id);
     localStorage.setItem('sahinlife_hero_slides', JSON.stringify(updated));
   }
   return true;
+}
+
+export async function reorderHeroSlides(slides: HeroSlide[]): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return;
+  const client = supabase;
+  const updates = slides.map((slide, index) =>
+    client.from('hero_slides').update({ sort_order: index }).eq('id', slide.id)
+  );
+  const results = await Promise.all(updates);
+  const failed = results.find((result) => result.error);
+  if (failed?.error) throw failed.error;
 }
 
 export async function getProjectBySlug(slug: string): Promise<Project | null> {
@@ -464,6 +528,11 @@ export async function submitContactForm(formData: ContactFormData): Promise<{ su
         },
       ]);
       if (error) throw error;
+      void fetch('/api/contact-notification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData),
+      }).catch((notificationError) => console.warn('E-posta bildirimi gönderilemedi:', notificationError));
       return { success: true, message: 'Talebiniz Supabase veritabanına kaydedildi!' };
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : 'Bilinmeyen bir hata';
@@ -476,4 +545,56 @@ export async function submitContactForm(formData: ContactFormData): Promise<{ su
     success: true,
     message: 'Talebiniz alındı! (Demo modunda kaydedildi.)',
   };
+}
+
+export async function getContactRequests(): Promise<ContactRequest[]> {
+  if (!isSupabaseConfigured || !supabase) return [];
+
+  const { data, error } = await supabase
+    .from('contact_requests')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error?.code === '42P01') return [];
+  if (error) throw error;
+  return (data || []) as ContactRequest[];
+}
+
+export async function updateContactRequestStatus(
+  id: string,
+  status: ContactRequestStatus
+): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Supabase bağlantısı yapılandırılmamış.');
+  }
+
+  const { error } = await supabase.from('contact_requests').update({ status }).eq('id', id);
+  if (error) throw error;
+}
+
+export async function updateContactRequest(
+  id: string,
+  changes: Partial<Pick<ContactRequest, 'status' | 'admin_note' | 'archived_at' | 'is_read'>>
+): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) throw new Error('Supabase bağlantısı yapılandırılmamış.');
+  const { error } = await supabase.from('contact_requests').update(changes).eq('id', id);
+  if (error) throw error;
+}
+
+export async function deleteContactRequest(id: string): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) throw new Error('Supabase bağlantısı yapılandırılmamış.');
+  const { error } = await supabase.from('contact_requests').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export async function getAuditLogs(limit = 200): Promise<AuditLog[]> {
+  if (!isSupabaseConfigured || !supabase) return [];
+  const { data, error } = await supabase
+    .from('admin_audit_logs')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (error?.code === '42P01') return [];
+  if (error) throw error;
+  return (data || []) as AuditLog[];
 }

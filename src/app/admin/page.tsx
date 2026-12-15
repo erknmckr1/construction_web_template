@@ -710,7 +710,7 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="h-screen overflow-hidden bg-slate-950 text-slate-100 font-sans transition-colors duration-300">
+    <div className="admin-shell h-screen overflow-hidden bg-slate-950 text-slate-100 font-sans transition-colors duration-300">
       
       {/* Toast Alert */}
       <AnimatePresence>
@@ -798,7 +798,7 @@ export default function AdminPage() {
                 </span>
                 <span className={!isSidebarExpanded ? 'lg:hidden' : ''}>{item.label}</span>
                 {item.count !== undefined && (
-                  <span className={`ml-auto px-2 py-0.5 text-[10px] ${!isSidebarExpanded ? 'lg:hidden' : ''} ${activeTab === item.id ? 'bg-slate-950/15' : 'bg-slate-800'}`}>
+                  <span className={`admin-sidebar-count ml-auto px-2 py-0.5 text-[10px] ${!isSidebarExpanded ? 'lg:hidden' : ''} ${activeTab === item.id ? 'admin-sidebar-count-active bg-slate-950/15' : 'bg-slate-800'}`}>
                     {item.count}
                   </span>
                 )}

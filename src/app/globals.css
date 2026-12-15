@@ -63,6 +63,71 @@ html.light .border-slate-900:not(.hero-section) {
   border-color: #E2E8F0 !important;
 }
 
+/* Admin panel light theme: keep form controls, counters and tables readable. */
+html.light .admin-shell {
+  background-color: #F1F5F9 !important;
+  color: #0F172A !important;
+  color-scheme: light;
+}
+
+html.light .admin-shell .bg-slate-950 {
+  background-color: #F8FAFC !important;
+  color: #0F172A !important;
+}
+
+html.light .admin-shell .bg-slate-800 {
+  background-color: #E2E8F0 !important;
+  color: #1E293B !important;
+}
+
+html.light .admin-shell input,
+html.light .admin-shell select,
+html.light .admin-shell textarea {
+  background-color: #FFFFFF !important;
+  border-color: #CBD5E1 !important;
+  color: #0F172A !important;
+}
+
+html.light .admin-shell input::placeholder,
+html.light .admin-shell textarea::placeholder {
+  color: #64748B !important;
+  opacity: 1;
+}
+
+html.light .admin-shell select option {
+  background-color: #FFFFFF;
+  color: #0F172A;
+}
+
+html.light .admin-shell thead.bg-slate-950 {
+  background-color: #E2E8F0 !important;
+  color: #334155 !important;
+}
+
+html.light .admin-shell tbody {
+  color: #334155;
+}
+
+html.light .admin-shell .border-slate-700,
+html.light .admin-shell .border-slate-600 {
+  border-color: #CBD5E1 !important;
+}
+
+html.light .admin-shell .text-slate-500,
+html.light .admin-shell .text-slate-600 {
+  color: #64748B !important;
+}
+
+html.light .admin-shell .admin-sidebar-count {
+  background-color: #1E293B !important;
+  color: #FFFFFF !important;
+}
+
+html.light .admin-shell .admin-sidebar-count-active {
+  background-color: rgba(15, 23, 42, 0.14) !important;
+  color: #0F172A !important;
+}
+
 /* LIGHT MODE FOOTER OVERRIDES */
 html.light footer {
   background-color: #FFFFFF !important;

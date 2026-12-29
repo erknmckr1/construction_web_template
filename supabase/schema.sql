@@ -86,7 +86,7 @@ CREATE POLICY "Projects admin delete" ON public.projects FOR DELETE TO authentic
   USING ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
 
 -- Contact Requests Policies
-CREATE POLICY "Contact public insert" ON public.contact_requests FOR INSERT WITH CHECK (true);
+-- Talepler yalnızca sunucudan (/api/contact, SUPABASE_SECRET_KEY) eklenir; herkese açık INSERT politikası yoktur.
 CREATE POLICY "Contact admin read" ON public.contact_requests FOR SELECT TO authenticated
   USING ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
 CREATE POLICY "Contact admin update" ON public.contact_requests FOR UPDATE TO authenticated

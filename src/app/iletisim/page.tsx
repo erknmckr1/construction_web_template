@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { MapPin, Phone, Mail, Send, CheckCircle2, AlertCircle, Clock, User, ArrowUpRight, Building2, Navigation } from 'lucide-react';
 import { submitContactForm } from '../../services/projectService';
 import { ContactFormData } from '../../types/project';
+import TurnstileWidget, { TURNSTILE_SITE_KEY } from '../../components/ui/TurnstileWidget';
 
 export default function ContactPage() {
   const [formData, setFormData] = useState<ContactFormData>({
@@ -15,6 +16,9 @@ export default function ContactPage() {
     message: '',
   });
 
+  const [website, setWebsite] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileKey, setTurnstileKey] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -24,11 +28,21 @@ export default function ContactPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (TURNSTILE_SITE_KEY && !turnstileToken) {
+      setStatusMessage({
+        type: 'error',
+        text: 'Güvenlik doğrulaması henüz tamamlanmadı. Birkaç saniye sonra tekrar deneyin veya bizi telefonla arayın.',
+      });
+      return;
+    }
     setIsSubmitting(true);
     setStatusMessage(null);
 
-    const result = await submitContactForm(formData);
+    const result = await submitContactForm(formData, website, turnstileToken);
     setIsSubmitting(false);
+    // Jeton tek kullanımlıktır; sonraki gönderim için yenilenir.
+    setTurnstileToken('');
+    setTurnstileKey((key) => key + 1);
 
     if (result.success) {
       setStatusMessage({ type: 'success', text: result.message });
@@ -86,6 +100,17 @@ export default function ContactPage() {
               )}
 
               <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+                {/* Spam tuzağı: ziyaretçilere ve ekran okuyuculara gizlidir */}
+                <div className="hidden" aria-hidden="true">
+                  <input
+                    type="text"
+                    name="website"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={website}
+                    onChange={(e) => setWebsite(e.target.value)}
+                  />
+                </div>
                 
                 {/* Full Name */}
                 <div className="space-y-1.5">
@@ -94,6 +119,7 @@ export default function ContactPage() {
                     type="text"
                     name="full_name"
                     required
+                    maxLength={200}
                     value={formData.full_name}
                     onChange={handleChange}
                     placeholder="Örn: Emre Yılmaz"
@@ -109,6 +135,7 @@ export default function ContactPage() {
                       type="email"
                       name="email"
                       required
+                      maxLength={200}
                       value={formData.email}
                       onChange={handleChange}
                       placeholder="info@sahinlifeinsaat.com"
@@ -121,6 +148,7 @@ export default function ContactPage() {
                     <input
                       type="tel"
                       name="phone"
+                      maxLength={50}
                       value={formData.phone}
                       onChange={handleChange}
                       placeholder="+90 555 090 78 60"
@@ -153,12 +181,15 @@ export default function ContactPage() {
                     name="message"
                     rows={5}
                     required
+                    maxLength={4000}
                     value={formData.message}
                     onChange={handleChange}
                     placeholder="Projenizin konumu, projenizin türü ve taleplerinizi açıklayabilirsiniz..."
                     className="w-full px-4 py-3 rounded-none bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-amber-500 transition-colors"
                   />
                 </div>
+
+                <TurnstileWidget key={turnstileKey} action="contact" onToken={setTurnstileToken} />
 
                 {/* Submit Button */}
                 <button

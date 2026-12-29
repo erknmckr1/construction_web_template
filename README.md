@@ -68,7 +68,13 @@ CONTACT_NOTIFICATION_EMAIL=iletisim@firma.com
 CONTACT_FROM_EMAIL=Web Sitesi <bildirim@firma.com>
 ```
 
-`CONTACT_FROM_EMAIL` için Resend üzerinde doğrulanmış bir alan adı kullanılmalıdır.
+`CONTACT_FROM_EMAIL` için Resend üzerinde doğrulanmış bir alan adı kullanılmalıdır. Üç değer de dolu değilse talep
+kaydedilir ancak e-posta gönderilmez. Canlı ortamda aynı değerleri Vercel ortam değişkenlerine ekleyip yeniden yayınlayın.
+
+Form bot koruması için Cloudflare Turnstile anahtarlarını (`NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET`) ve
+sunucu kaydı için `SUPABASE_SECRET_KEY` değerini ekleyin. Yeni sürüm yayına girip form denendikten sonra
+`supabase/migrations/20261229_contact_server_only_insert.sql` dosyasını çalıştırın. `SUPABASE_SECRET_KEY` yalnızca
+sunucuda kullanılır; `NEXT_PUBLIC_` öneki eklenmemelidir.
 
 Proje SEO alanları ve otomatik işlem geçmişi için SQL Editor'da
 `supabase/migrations/20261215_seo_audit.sql` dosyasını da bir kez çalıştırın.

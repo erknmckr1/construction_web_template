@@ -515,36 +515,25 @@ export async function getFeaturedProjects(): Promise<Project[]> {
   return projects.filter((p) => p.featured);
 }
 
-export async function submitContactForm(formData: ContactFormData): Promise<{ success: boolean; message: string }> {
-  if (isSupabaseConfigured && supabase) {
-    try {
-      const { error } = await supabase.from('contact_requests').insert([
-        {
-          full_name: formData.full_name,
-          email: formData.email,
-          phone: formData.phone,
-          service_type: formData.service_type,
-          message: formData.message,
-        },
-      ]);
-      if (error) throw error;
-      void fetch('/api/contact-notification', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
-      }).catch((notificationError) => console.warn('E-posta bildirimi gönderilemedi:', notificationError));
-      return { success: true, message: 'Talebiniz Supabase veritabanına kaydedildi!' };
-    } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : 'Bilinmeyen bir hata';
-      return { success: false, message: `Gönderim hatası: ${errorMessage}` };
-    }
+export async function submitContactForm(
+  formData: ContactFormData,
+  website = '',
+  turnstileToken = ''
+): Promise<{ success: boolean; message: string }> {
+  try {
+    const response = await fetch('/api/contact', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...formData, website, turnstile_token: turnstileToken }),
+    });
+    const result = (await response.json()) as { success: boolean; message: string };
+    return { success: response.ok && result.success, message: result.message };
+  } catch {
+    return {
+      success: false,
+      message: 'Talebiniz gönderilemedi. Lütfen bağlantınızı kontrol edip tekrar deneyin.',
+    };
   }
-
-  await new Promise((resolve) => setTimeout(resolve, 600));
-  return {
-    success: true,
-    message: 'Talebiniz alındı! (Demo modunda kaydedildi.)',
-  };
 }
 
 export async function getContactRequests(): Promise<ContactRequest[]> {
